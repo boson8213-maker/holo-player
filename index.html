@@ -40,6 +40,17 @@ dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 dialog::backdrop{background:#000a}
 textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:13px monospace}
 #err{color:#ff8a8a;padding:0 14px 8px;font-size:13px}
+#subs{margin:0 14px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+#subHead{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
+#subHead label{margin-left:10px;color:var(--mute)}
+#subBody{max-height:240px;overflow-y:auto;position:relative;overscroll-behavior:contain}
+.cue{padding:7px 12px;cursor:pointer;border-left:3px solid transparent}
+.cue.act{background:#1a2234;border-left-color:var(--acc)}
+.cue .ja{color:var(--fg)}
+.cue .zh{color:#9fd0ff;margin-top:1px}
+.cue small{color:var(--mute);font-size:11px;margin-right:6px}
+.nosub{padding:14px;color:var(--mute);font-size:13px}
+#subs.hja .ja,#subs.hzh .zh{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -65,6 +76,10 @@ textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px
     <button id="btnAuto" class="on" title="捲到播放器之外時自動縮成小視窗">自動縮小</button>
     <select id="rate"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
   </div>
+  <section id="subs" hidden>
+    <div id="subHead"><b>字幕對照</b><span><label><input type="checkbox" id="showJa" checked> 日文</label><label><input type="checkbox" id="showZh" checked> 繁中</label></span></div>
+    <div id="subBody"></div>
+  </section>
   <div id="tools">
     <input id="q" type="search" placeholder="搜尋標題…">
     <button id="btnOrder">新→舊</button>
@@ -75,9 +90,16 @@ textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px
 
 <dialog id="dlg">
   <form method="dialog">
-    <p>貼上 <code>streams.json</code> 的內容，或一行一個 YouTube 網址／影片 ID：</p>
+    <p style="margin-top:0"><b>方法一：用 YouTube API 直接抓（手機可用）</b></p>
+    <input id="apiKey" placeholder="YouTube Data API v3 金鑰" style="width:100%;margin-bottom:6px" autocomplete="off">
+    <input id="chan" value="@suzunatsuzuri" placeholder="@handle 或 UC 開頭的頻道 ID" style="width:100%;margin-bottom:6px">
+    <label style="display:block;margin-bottom:6px"><input type="checkbox" id="onlyLive" checked style="padding:0"> 只要直播存檔（取消＝全部影片）</label>
+    <button type="button" id="btnFetch">抓取全部</button>
+    <div id="fstat" style="color:var(--mute);font-size:13px;margin:6px 0 14px;min-height:18px"></div>
+    <p><b>方法二：</b>貼上 <code>streams.json</code>（影片清單）或字幕 JSON 的內容，或一行一個 YouTube 網址／影片 ID：</p>
     <textarea id="ta"></textarea>
-    <p><input type="file" id="file" accept=".json,.txt,.csv"></p>
+    <p><input type="file" id="file" accept=".json,.txt,.csv" multiple> <small style="color:var(--mute)">可一次選多個字幕檔，選完立刻匯入</small></p>
+    <p id="impMsg" style="color:var(--acc);margin:0 0 8px"></p>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button value="x">取消</button>
       <button id="ok" value="ok">匯入（合併）</button>
@@ -145,6 +167,7 @@ function play(id){
   curId = id; $('#err').textContent = '';
   const v = byId(id);
   $('#now').textContent = v ? (v.title || v.id) : id;
+  loadSubs(id);
   if (!apiReady){ pending = id; render(); return }
   const start = prog[id] > 15 ? Math.floor(prog[id] - 3) : 0;
   started = true;
@@ -224,14 +247,139 @@ function parseInput(text){
   return out;
 }
 $('#btnImport').onclick = () => $('#dlg').showModal();
-$('#file').onchange = async e => { const f = e.target.files[0]; if (f) $('#ta').value = await f.text() };
-$('#ok').onclick = () => {
-  const add = parseInput($('#ta').value);
+async function importText(text){
+  text = text.trim(); if (!text) return '';
+  let j; try { j = JSON.parse(text) } catch {}
+  const list = j && !Array.isArray(j) && j.cues ? [j] : (Array.isArray(j) && j[0] && j[0].cues ? j : []);
+  if (list.length){
+    let n = 0;
+    for (const x of list) if (x.id && Array.isArray(x.cues)){ await IDB.set(x.id, x.cues); n++ }
+    if (curId) loadSubs(curId);
+    return `已匯入 ${n} 支影片的字幕`;
+  }
+  const add = parseInput(text);
   const map = new Map(videos.map(v => [v.id, v]));
   for (const v of add) map.set(v.id, { ...map.get(v.id), ...v });
-  videos = [...map.values()]; LS.set('hs_videos', videos); $('#ta').value = ''; render();
+  videos = [...map.values()]; LS.set('hs_videos', videos); render();
+  return `清單共 ${videos.length} 支影片`;
+}
+$('#file').onchange = async e => {
+  const msgs = [];
+  for (const f of e.target.files) msgs.push(await importText(await f.text()));
+  $('#impMsg').textContent = msgs.filter(Boolean).join('；'); e.target.value = '';
 };
+$('#ok').onclick = async () => { const m = await importText($('#ta').value); $('#ta').value = ''; $('#impMsg').textContent = m };
+
+/* ---- 字幕對照 ---- */
+const IDB = {
+  db: null, mem: new Map(),
+  open(){ return new Promise(r => { try {
+    const q = indexedDB.open('hs', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('subs');
+    q.onsuccess = () => { this.db = q.result; r() }; q.onerror = () => r();
+  } catch { r() } }) },
+  get(id){ return new Promise(r => { if (!this.db) return r(this.mem.get(id) || null); try {
+    const q = this.db.transaction('subs').objectStore('subs').get(id);
+    q.onsuccess = () => r(q.result || null); q.onerror = () => r(null);
+  } catch { r(null) } }) },
+  set(id, v){ this.mem.set(id, v); return new Promise(r => { if (!this.db) return r(false); try {
+    const t = this.db.transaction('subs', 'readwrite'); t.objectStore('subs').put(v, id);
+    t.oncomplete = () => r(true); t.onerror = () => r(false);
+  } catch { r(false) } }) }
+};
+let cues = [], cueEls = [], actIdx = -1;
+async function loadSubs(id){
+  const c = await IDB.get(id);
+  if (id !== curId) return;
+  cues = c || []; cueEls = []; actIdx = -1;
+  const body = $('#subBody'); body.textContent = '';
+  $('#subs').hidden = false;
+  if (!cues.length){
+    body.innerHTML = '<div class="nosub">這支影片還沒有字幕。用 build_subs.py 產生字幕 JSON，再從「匯入清單」匯入。</div>';
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  cues.forEach((c, i) => {
+    const d = document.createElement('div'); d.className = 'cue';
+    const t = fmtDur(Math.floor(c.s));
+    d.innerHTML = '<div class="ja"><small></small><span></span></div><div class="zh"></div>';
+    d.querySelector('small').textContent = t;
+    d.querySelector('.ja span').textContent = c.ja || '';
+    d.querySelector('.zh').textContent = c.zh || '';
+    if (!c.zh) d.querySelector('.zh').style.display = 'none';
+    d.onclick = () => player && player.seekTo(c.s, true);
+    frag.append(d); cueEls.push(d);
+  });
+  body.append(frag);
+}
+function findCue(t){
+  let lo = 0, hi = cues.length - 1, ans = -1;
+  while (lo <= hi){ const m = (lo + hi) >> 1; if (cues[m].s <= t){ ans = m; lo = m + 1 } else hi = m - 1 }
+  return ans >= 0 && t <= cues[ans].e + 1.5 ? ans : -1;
+}
+setInterval(() => {
+  if (!cues.length || !player || !player.getCurrentTime) return;
+  let i; try { i = findCue(player.getCurrentTime()) } catch { return }
+  if (i === actIdx) return;
+  if (cueEls[actIdx]) cueEls[actIdx].classList.remove('act');
+  actIdx = i;
+  const el = cueEls[i]; if (!el) return;
+  el.classList.add('act');
+  const b = $('#subBody');
+  b.scrollTo({ top: el.offsetTop - b.clientHeight / 2 + el.clientHeight / 2, behavior: 'smooth' });
+}, 300);
+for (const [id, cls] of [['showJa', 'hja'], ['showZh', 'hzh']])
+  $('#' + id).onchange = e => $('#subs').classList.toggle(cls, !e.target.checked);
 $('#clear').onclick = () => { videos = []; watched = {}; prog = {}; ['hs_videos','hs_watched','hs_prog'].forEach(k => LS.set(k, k === 'hs_videos' ? [] : {})); render() };
+
+/* ---- 用 YouTube Data API 抓取（免 Python，手機可用） ---- */
+$('#apiKey').value = LS.get('hs_key', '');
+$('#chan').value = LS.get('hs_chan', '@suzunatsuzuri');
+const API = 'https://www.googleapis.com/youtube/v3/';
+async function api(path, params){
+  const r = await fetch(API + path + '?' + new URLSearchParams(params));
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message || ('HTTP ' + r.status));
+  return j;
+}
+const isoSec = d => { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || ''); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0 };
+$('#btnFetch').onclick = async () => {
+  const key = $('#apiKey').value.trim(), ch = $('#chan').value.trim(), onlyLive = $('#onlyLive').checked;
+  const st = $('#fstat'), btn = $('#btnFetch');
+  if (!key || !ch){ st.textContent = '請填入金鑰與頻道'; return }
+  LS.set('hs_key', key); LS.set('hs_chan', ch);
+  btn.disabled = true;
+  try {
+    st.textContent = '查詢頻道…';
+    const cp = /^UC[\w-]{22}$/.test(ch) ? { id: ch } : { forHandle: ch.startsWith('@') ? ch : '@' + ch };
+    const c = await api('channels', { part: 'contentDetails', key, ...cp });
+    if (!c.items || !c.items.length) throw new Error('找不到這個頻道');
+    const uploads = c.items[0].contentDetails.relatedPlaylists.uploads;
+    const ids = []; let tok = '';
+    do {
+      const p = await api('playlistItems', { part: 'contentDetails', maxResults: 50, playlistId: uploads, key, ...(tok ? { pageToken: tok } : {}) });
+      p.items.forEach(i => ids.push(i.contentDetails.videoId)); tok = p.nextPageToken || '';
+      st.textContent = '列出影片… ' + ids.length;
+    } while (tok);
+    const got = [];
+    for (let i = 0; i < ids.length; i += 50){
+      const v = await api('videos', { part: 'snippet,contentDetails,liveStreamingDetails', id: ids.slice(i, i + 50).join(','), key });
+      for (const x of v.items){
+        const live = x.liveStreamingDetails;
+        if (onlyLive && !live) continue;
+        const when = (live && (live.actualStartTime || live.scheduledStartTime)) || x.snippet.publishedAt;
+        got.push({ id: x.id, title: x.snippet.title, upload_date: when.slice(0, 10).replaceAll('-', ''), duration_sec: isoSec(x.contentDetails.duration) });
+      }
+      st.textContent = '取得詳細資料… ' + Math.min(i + 50, ids.length) + '/' + ids.length;
+    }
+    const map = new Map(videos.map(v => [v.id, v]));
+    for (const v of got) map.set(v.id, { ...map.get(v.id), ...v });
+    videos = [...map.values()]; LS.set('hs_videos', videos); render();
+    st.textContent = '完成：新增／更新 ' + got.length + ' 支（共 ' + videos.length + ' 支）。可關閉視窗。';
+  } catch (e){
+    st.textContent = '失敗：' + e.message;
+  } finally { btn.disabled = false }
+};
 
 /* ---- 其他控制 ---- */
 $('#prev').onclick = () => step(-1);
@@ -240,6 +388,7 @@ $('#rate').onchange = () => player && player.setPlaybackRate(+$('#rate').value);
 $('#q').oninput = render;
 $('#btnOrder').onclick = () => { order = order === 'new' ? 'old' : 'new'; LS.set('hs_order', order); render() };
 $('#btnHide').onclick = () => { hideWatched = !hideWatched; LS.set('hs_hide', hideWatched); render() };
+IDB.open();
 render();
 </script>
 </body>
