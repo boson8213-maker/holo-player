@@ -1,7 +1,8 @@
 name: update-live
 on:
   schedule:
-    - cron: "*/10 * * * *"   # 每 10 分鐘（GitHub 最短 5 分鐘，且高峰期可能延遲）
+    - cron: "0 10,22 * * *"   # 完整更新：台灣 18:00、06:00
+    - cron: "*/5 * * * *"     # 每 5 分鐘醒來，沒有直播事件就直接結束（不花 API 配額）
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,6 +17,7 @@ jobs:
       - run: python3 scripts/fetch_live.py
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          MODE: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '0 10,22 * * *') && 'full' || 'auto' }}
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
