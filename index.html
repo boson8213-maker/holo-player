@@ -436,13 +436,14 @@ async function loadStreams(){
     videos = [...map.values()]; LS.set('hs_videos', videos); render();
   } catch {}
 }
+const STALE_MS = 12 * 3600 * 1000; // 預約時間已過超過 12 小時的（多半是沒開成的空殼預約）不顯示
 function liveCard(v){
   const d = document.createElement('div'); d.className = 'card' + (v.id === curId ? ' cur' : '');
   const th = document.createElement('div'); th.className = 'thumb';
   const img = document.createElement('img'); img.loading = 'lazy'; img.alt = '';
   img.src = 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg'; img.onerror = () => { img.style.display = 'none' };
   const t = document.createElement('span'); t.className = 'tag ' + (v.status === 'live' ? 'live' : 'up');
-  t.textContent = v.status === 'live' ? '● 直播中' : '預約';
+  t.textContent = v.status === 'live' ? '● 直播中' : new Date(v.start) < Date.now() ? '預計時間已到' : '預約';
   th.append(img, t); d.append(th);
   const info = document.createElement('div'); info.className = 'info';
   const b = document.createElement('b'); b.textContent = v.title;
@@ -459,7 +460,7 @@ function fillLive(el, list, empty){
 }
 function renderLive(){
   const L = liveList.filter(v => v.status === 'live').sort((a, b) => new Date(b.start) - new Date(a.start));
-  const U = liveList.filter(v => v.status === 'upcoming').sort((a, b) => new Date(a.start) - new Date(b.start));
+  const U = liveList.filter(v => v.status === 'upcoming' && new Date(v.start) > Date.now() - STALE_MS).sort((a, b) => new Date(a.start) - new Date(b.start));
   const wait = liveStamp ? null : (liveMsg ? '' : '讀取中…');
   fillLive($('#liveGrid'), L, wait ?? '目前沒有直播');
   fillLive($('#upGrid'), U, wait ?? '目前沒有預約的直播');
