@@ -1,8 +1,7 @@
-
 #!/usr/bin/env python3
 """多頻道版：更新 live.json（直播中/預約）、streams.json（歷史直播）、state.json（快取）。
 頻道清單放在 channels.json：字串（@handle 或 UC 頻道 ID），或 {"handle": "@xxx", "name": "顯示名稱"}。
-環境變數：YT_API_KEY（必填）、CHANNELS（逗號分隔，覆蓋 channels.json）、ONLY_LIVE（預設 1）。
+環境變數：MODE（full 完整更新｜auto 只在有直播事件時輕量更新）、YT_API_KEY（必填）、CHANNELS（逗號分隔，覆蓋 channels.json）、ONLY_LIVE（預設 1）。
 """
 import json, os, re, sys, urllib.error, urllib.parse, urllib.request
 from datetime import datetime
@@ -110,25 +109,45 @@ def details(ids):
     return out
 
 
+def due(pend, now):
+    """有直播進行中，或有預約開台時間落在前後 10 分鐘內，就需要查詢。"""
+    if pend.get("live"):
+        return True
+    for v in pend.get("upcoming", []):
+        t = datetime.fromisoformat(v["start"].replace("Z", "+00:00"))
+        if abs((now - t).total_seconds()) <= 600:
+            return True
+    return False
+
+
 def main():
     if not KEY:
         sys.exit("缺少 YT_API_KEY")
+    full = os.environ.get("MODE", "full") == "full"
+    pend = read("live.json", {"live": [], "upcoming": []})
+    if not full and not due(pend, datetime.now(TZ)):
+        print("沒有需要查詢的直播，略過")   # 不打 API、不寫檔
+        return
     state = read("state.json", {})
     state.setdefault("channels", {})
     seen = set(state.get("seen", []))   # 已確認結束／非直播的影片，之後不再查詢
     m = {v["id"]: v for v in read("streams.json", [])}
 
     owner = {}                          # 影片 ID -> 頻道名稱
-    for h, override in load_channels():
-        c = resolve(h, state)
-        if not c:
-            continue
-        if override:
-            c["name"] = override
-        for i in list_ids(c["uploads"], everything=not c.get("boot")):  # 新頻道第一次抓全部，之後只看最新 50 支
-            if i not in seen:
-                owner[i] = c["name"]
-        c["boot"] = True
+    if full:
+        for h, override in load_channels():
+            c = resolve(h, state)
+            if not c:
+                continue
+            if override:
+                c["name"] = override
+            for i in list_ids(c["uploads"], everything=not c.get("boot")):  # 新頻道第一次抓全部，之後只看最新 50 支
+                if i not in seen:
+                    owner[i] = c["name"]
+            c["boot"] = True
+    else:                               # 輕量模式：只查 live.json 裡已知的直播／預約（共 1 單位）
+        for v in pend.get("live", []) + pend.get("upcoming", []):
+            owner[v["id"]] = v["ch"]
 
     ids = list(owner)
     vs = details(ids) if ids else []
