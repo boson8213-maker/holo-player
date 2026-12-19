@@ -4,7 +4,7 @@
 環境變數：MODE（full 完整更新｜auto 只在有直播事件時輕量更新）、YT_API_KEY（必填）、CHANNELS（逗號分隔，覆蓋 channels.json）、ONLY_LIVE（預設 1）。
 """
 import json, os, re, sys, urllib.error, urllib.parse, urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 KEY = os.environ.get("YT_API_KEY", "")
@@ -158,7 +158,8 @@ def main():
         if v["status"] == "live":
             live.append(row)
         elif v["status"] == "upcoming":
-            upcoming.append(row)
+            if datetime.fromisoformat(v["start"].replace("Z", "+00:00")) > datetime.now(TZ) - timedelta(hours=12):
+                upcoming.append(row)   # 預約時間已過 12 小時的（沒開成的空殼預約）不收
         else:
             seen.add(v["id"])
             if v["live"] or not ONLY_LIVE:
