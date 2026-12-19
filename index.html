@@ -126,13 +126,7 @@ textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px
 
 <dialog id="dlg">
   <form method="dialog">
-    <p style="margin-top:0"><b>方法一：用 YouTube API 直接抓（手機可用）</b></p>
-    <input id="apiKey" placeholder="YouTube Data API v3 金鑰" style="width:100%;margin-bottom:6px" autocomplete="off">
-    <input id="chan" value="@suzunatsuzuri" placeholder="@handle 或 UC 開頭的頻道 ID" style="width:100%;margin-bottom:6px">
-    <label style="display:block;margin-bottom:6px"><input type="checkbox" id="onlyLive" checked style="padding:0"> 只要直播存檔（取消＝全部影片）</label>
-    <button type="button" id="btnFetch">抓取全部</button>
-    <div id="fstat" style="color:var(--mute);font-size:13px;margin:6px 0 14px;min-height:18px"></div>
-    <p><b>方法二：</b>貼上 <code>streams.json</code>（影片清單）或字幕 JSON 的內容，或一行一個 YouTube 網址／影片 ID：</p>
+    <p style="margin-top:0">貼上 <code>streams.json</code>（影片清單）或字幕 JSON 的內容，或一行一個 YouTube 網址／影片 ID：</p>
     <textarea id="ta"></textarea>
     <p><input type="file" id="file" accept=".json,.txt,.csv" multiple> <small style="color:var(--mute)">可一次選多個字幕檔，選完立刻匯入</small></p>
     <p id="impMsg" style="color:var(--acc);margin:0 0 8px"></p>
@@ -182,7 +176,7 @@ function render(){
   const g = $('#grid'); g.textContent = '';
   const a = view();
   if (!videos.length){
-    g.innerHTML = '<div class="empty">還沒有清單。先用 <code>fetch_streams.py</code> 產生 <code>streams.json</code>，再按右上角「匯入清單」。</div>';
+    g.innerHTML = '<div class="empty">還沒有清單。等排程產生 <code>streams.json</code>，或按右上角「匯入清單」手動貼上。</div>';
   }
   for (const v of a){
     const d = document.createElement('div');
@@ -411,97 +405,29 @@ for (const [id, cls] of [['showJa', 'hja'], ['showZh', 'hzh']])
   $('#' + id).onchange = e => $('#subs').classList.toggle(cls, !e.target.checked);
 $('#clear').onclick = () => { LS.set('hs_seen', []); videos = []; watched = {}; prog = {}; ['hs_videos','hs_watched','hs_prog'].forEach(k => LS.set(k, k === 'hs_videos' ? [] : {})); render() };
 
-/* ---- 用 YouTube Data API 抓取（免 Python，手機可用） ---- */
-$('#apiKey').value = LS.get('hs_key', '');
-$('#chan').value = LS.get('hs_chan', '@suzunatsuzuri');
-const API = 'https://www.googleapis.com/youtube/v3/';
-async function api(path, params){
-  const r = await fetch(API + path + '?' + new URLSearchParams(params));
-  const j = await r.json();
-  if (j.error) throw new Error(j.error.message || ('HTTP ' + r.status));
-  return j;
-}
-const isoSec = d => { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || ''); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0 };
-async function uploadsOf(key, ch){
-  const c = LS.get('hs_up', null);
-  if (c && c.ch === ch) return c.up;
-  const p = { part: 'contentDetails', key };
-  if (/^UC[\w-]{22}$/.test(ch)) p.id = ch; else p.forHandle = ch.startsWith('@') ? ch : '@' + ch;
-  const j = await api('channels', p);
-  if (!j.items || !j.items.length) throw new Error('找不到頻道');
-  const up = j.items[0].contentDetails.relatedPlaylists.uploads;
-  LS.set('hs_up', { ch, up }); return up;
-}
-async function details(ids, key, cb){
-  const out = [];
-  for (let i = 0; i < ids.length; i += 50){
-    const j = await api('videos', { part: 'snippet,contentDetails,liveStreamingDetails', id: ids.slice(i, i + 50).join(','), key });
-    for (const x of j.items || []){
-      const L = x.liveStreamingDetails, sn = x.snippet;
-      out.push({ id: x.id, title: sn.title, status: sn.liveBroadcastContent, live: !!L,
-        start: (L && (L.actualStartTime || L.scheduledStartTime)) || sn.publishedAt,
-        duration_sec: isoSec(x.contentDetails.duration) });
-    }
-    if (cb) cb(Math.min(i + 50, ids.length), ids.length);
-  }
-  return out;
-}
-const ymd = iso => new Date(iso).toLocaleDateString('sv-SE', { timeZone: TZ }).replace(/-/g, '');
-function mergeVideos(list){
-  const map = new Map(videos.map(v => [v.id, v]));
-  let n = 0;
-  for (const v of list){
-    if (!map.has(v.id)) n++;
-    map.set(v.id, { ...map.get(v.id), id: v.id, title: v.title, upload_date: ymd(v.start), duration_sec: v.duration_sec });
-  }
-  videos = [...map.values()]; LS.set('hs_videos', videos);
-  return n;
-}
-$('#btnFetch').onclick = async () => {
-  const key = $('#apiKey').value.trim(), ch = $('#chan').value.trim(), onlyLive = $('#onlyLive').checked;
-  const st = $('#fstat'), btn = $('#btnFetch');
-  if (!key || !ch){ st.textContent = '請填入金鑰與頻道'; return }
-  LS.set('hs_key', key); LS.set('hs_chan', ch);
-  btn.disabled = true;
-  try {
-    st.textContent = '查詢頻道…';
-    const uploads = await uploadsOf(key, ch);
-    const ids = []; let tok = '';
-    const known = new Set([...videos.map(v => v.id), ...LS.get('hs_seen', [])]);
-    do {
-      const p = await api('playlistItems', { part: 'contentDetails', maxResults: 50, playlistId: uploads, key, ...(tok ? { pageToken: tok } : {}) });
-      let hit = false;
-      for (const i of p.items){ const id = i.contentDetails.videoId; if (known.has(id)) hit = true; else ids.push(id) }
-      tok = hit ? '' : (p.nextPageToken || '');   // 清單由新到舊,遇到抓過的就不用再往後翻
-      st.textContent = '列出新影片… ' + ids.length;
-    } while (tok);
-    const all = await details(ids, key, (a, b) => { st.textContent = '取得詳細資料… ' + a + '/' + b });
-    const pending = new Set(all.filter(v => v.status !== 'none').map(v => v.id)); // 直播中／預約：之後再查
-    LS.set('hs_seen', [...known, ...ids.filter(id => !pending.has(id))]);
-    const n = mergeVideos(all.filter(v => v.status === 'none' && (!onlyLive || v.live)));
-    render(); fetchLive();
-    st.textContent = '完成：新增 ' + n + ' 支（共 ' + videos.length + ' 支）。可關閉視窗。';
-  } catch (e){
-    st.textContent = '失敗：' + e.message;
-  } finally { btn.disabled = false }
-};
-
-/* ---- 直播中／即將直播：自動更新 ---- */
+/* ---- 直播狀態與歷史清單：讀取排程產生的 live.json / streams.json ---- */
 let liveBusy = false;
 async function fetchLive(){
-  const key = LS.get('hs_key', ''), ch = LS.get('hs_chan', '@suzunatsuzuri');
-  if (!key){ liveMsg = '請先在「匯入清單」填入 YouTube API 金鑰，才能顯示直播中／即將直播。'; renderLive(); return }
   if (liveBusy) return; liveBusy = true;
   try {
-    const up = await uploadsOf(key, ch);
-    const j = await api('playlistItems', { part: 'contentDetails', playlistId: up, maxResults: 50, key });
-    const vs = await details(j.items.map(x => x.contentDetails.videoId), key);
-    liveList = vs.filter(v => v.status === 'live' || v.status === 'upcoming');
-    const done = vs.filter(v => v.status === 'none' && v.live);
-    if (done.length) mergeVideos(done); // 剛播完的直播自動進歷史清單
+    const r = await fetch('live.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    liveList = [...(j.live || []), ...(j.upcoming || [])];
     liveMsg = ''; liveStamp = Date.now();
   } catch (e){ liveMsg = '更新直播狀態失敗：' + e.message }
   liveBusy = false; render();
+}
+async function loadStreams(){
+  try {
+    const r = await fetch('streams.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!Array.isArray(j)) return;
+    const map = new Map(videos.map(v => [v.id, v]));
+    for (const v of j) if (v && v.id) map.set(v.id, { ...map.get(v.id), ...v });
+    videos = [...map.values()]; LS.set('hs_videos', videos); render();
+  } catch {}
 }
 function liveCard(v){
   const d = document.createElement('div'); d.className = 'card' + (v.id === curId ? ' cur' : '');
@@ -527,8 +453,7 @@ function fillLive(el, list, empty){
 function renderLive(){
   const L = liveList.filter(v => v.status === 'live').sort((a, b) => new Date(b.start) - new Date(a.start));
   const U = liveList.filter(v => v.status === 'upcoming').sort((a, b) => new Date(a.start) - new Date(b.start));
-  const key = LS.get('hs_key', '');
-  const wait = !key ? '' : liveStamp ? null : (liveMsg ? '' : '讀取中…');
+  const wait = liveStamp ? null : (liveMsg ? '' : '讀取中…');
   fillLive($('#liveGrid'), L, wait ?? '目前沒有直播');
   fillLive($('#upGrid'), U, wait ?? '目前沒有預約的直播');
   $('#liveMsg').textContent = liveMsg;
@@ -543,17 +468,15 @@ $('#next').onclick = () => step(1);
 $('#rate').onchange = () => { try { player && player.setPlaybackRate(+$('#rate').value) } catch {} };
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   page = b.dataset.p; LS.set('hs_page', page); applyBody(); syncTabs();
-  if (page === 'now') fetchLive();
+  if (page === 'now' && Date.now() - liveStamp > 30000) fetchLive();
 });
 const setToday = () => { $('#today').textContent = '今天 ' + new Date().toLocaleDateString('zh-TW', { timeZone: TZ, year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }) };
 setToday(); setInterval(setToday, 60000);
-setInterval(() => { if (!document.hidden) fetchLive() }, 5 * 60 * 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && (!liveStamp || Date.now() - liveStamp > 60000)) fetchLive() });
 
 (async () => {
   await IDB.open();
   (await IDB.keys()).forEach(k => hasSubs.add(k));
-  syncTabs(); route(); fetchLive();
+  syncTabs(); route(); fetchLive(); loadStreams();
 })();
 </script>
 </body>
