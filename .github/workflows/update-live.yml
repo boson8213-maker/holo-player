@@ -16,11 +16,10 @@ jobs:
       - run: python3 scripts/fetch_live.py
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
-          # CHANNEL: UCxxxxxxxxxxxxxxxxxxxxxx   # 填頻道 ID 可再省 1 單位
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add live.json streams.json
+          git add live.json streams.json state.json
           git diff --cached --quiet && exit 0
           git commit -m "update live data"
           git push
