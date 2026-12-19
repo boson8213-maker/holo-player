@@ -42,10 +42,23 @@ ul{list-style:none;margin:0;padding:0}
 .empty{padding:28px 18px;color:var(--mute);grid-column:1/-1}
 #btnBack{display:none}
 body.v-watch #btnBack{display:inline-block}
-body.v-watch #btnImport,body.v-watch #tools,body.v-watch #grid{display:none}
+body.v-watch #btnImport,body.v-watch #tools,body.v-watch #grid,body.v-watch #tabs,body.v-watch #nowPage{display:none}
 body.v-list #now,body.v-list #err,body.v-list #ctrl,body.v-list #subs,body.v-list #stage>span{display:none!important}
 body.v-list #stage{aspect-ratio:auto;height:0;overflow:visible}
 body.v-list #box:not(.mini){display:none}
+#today{font-size:12px;color:var(--mute);margin-top:1px}
+#tabs{display:flex;border-bottom:1px solid var(--line)}
+#tabs .tab{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:11px 0;color:var(--mute)}
+#tabs .tab.on{color:var(--fg);border-bottom-color:var(--acc);font-weight:600}
+.sec{padding:14px 14px 8px;font-weight:600;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:#ff4d5e;animation:pl 1.4s infinite}
+@keyframes pl{50%{opacity:.3}}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;padding:0 14px}
+#nowPage{padding-bottom:110px}
+#liveMsg{color:#ff8a8a;font-size:13px;padding:10px 14px}
+.tag.live{background:#ff4d5e;color:#fff}.tag.up{background:#e6a23c}
+body.p-now #tools,body.p-now #grid{display:none}
+body.p-past #nowPage{display:none}
 .empty code{background:var(--card);padding:1px 6px;border-radius:4px}
 dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:min(92vw,520px)}
 dialog::backdrop{background:#000a}
@@ -68,7 +81,7 @@ textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px
 <body>
 <header>
   <button id="btnBack">← 清單</button>
-  <h1>Holo 直播存檔播放器</h1>
+  <div style="flex:1;min-width:0"><h1>Holo 直播存檔播放器</h1><div id="today"></div></div>
   <button id="btnImport">匯入清單</button>
 </header>
 <main>
@@ -92,9 +105,20 @@ textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px
     <div id="subHead"><b>字幕對照</b><span><label><input type="checkbox" id="showJa" checked> 日文</label><label><input type="checkbox" id="showZh" checked> 繁中</label></span></div>
     <div id="subBody"></div>
   </section>
+  <nav id="tabs">
+    <button class="tab on" data-p="now">直播</button>
+    <button class="tab" data-p="past">歷史直播</button>
+  </nav>
+  <section id="nowPage">
+    <div class="sec"><span class="dot"></span>正在直播</div>
+    <div class="cgrid" id="liveGrid"></div>
+    <div class="sec">⏰ 即將直播</div>
+    <div class="cgrid" id="upGrid"></div>
+    <div id="liveMsg"></div>
+  </section>
   <div id="tools">
     <input id="q" type="search" placeholder="搜尋標題…">
-    <button id="btnOrder">新→舊</button>
+    <select id="sortSel"><option value="new">日期 新→舊</option><option value="old">日期 舊→新</option><option value="title">標題</option><option value="dur">時長</option></select>
     <button id="btnHide">隱藏已看</button>
   </div>
   <div id="grid"></div>
@@ -129,18 +153,28 @@ const LS = {
 let videos = LS.get('hs_videos', []), watched = LS.get('hs_watched', {}), prog = LS.get('hs_prog', {});
 let order = LS.get('hs_order', 'new'), hideWatched = LS.get('hs_hide', false), autoMini = LS.get('hs_auto', true);
 let viewMode = 'list', pushed = false, hasSubs = new Set();
+const TZ = 'Asia/Taipei';
+let liveList = [], liveStamp = 0, liveMsg = '', page = LS.get('hs_page', 'now');
+const fmtWhen = iso => new Date(iso).toLocaleString('zh-TW', { timeZone: TZ, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+const applyBody = () => { document.body.className = 'v-' + viewMode + ' p-' + page };
+const syncTabs = () => document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.p === page));
 let curId = null, player = null, apiReady = false, pending = null, manualMini = false, outOfView = false, started = false;
 
 const fmtDate = d => d && d.length === 8 ? `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}` : (d || '');
 const fmtDur = s => { if (!s) return ''; const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
   return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0') };
-const byId = id => videos.find(v => v.id === id);
+const byId = id => videos.find(v => v.id === id) || liveList.find(v => v.id === id);
 
 function view(){
   const q = $('#q').value.trim().toLowerCase();
   let a = videos.filter(v => (!q || (v.title || v.id).toLowerCase().includes(q)) && !(hideWatched && watched[v.id]));
-  a.sort((x, y) => (x.upload_date || '').localeCompare(y.upload_date || ''));
-  if (order === 'new') a.reverse();
+  const cmp = {
+    new: (x, y) => (y.upload_date || '').localeCompare(x.upload_date || ''),
+    old: (x, y) => (x.upload_date || '').localeCompare(y.upload_date || ''),
+    title: (x, y) => (x.title || x.id).localeCompare(y.title || y.id, 'zh-Hant'),
+    dur: (x, y) => (y.duration_sec || 0) - (x.duration_sec || 0)
+  };
+  a.sort(cmp[order] || cmp.new);
   return a;
 }
 
@@ -170,6 +204,185 @@ function render(){
     const b = document.createElement('b'); b.textContent = (watched[v.id] ? '✓ ' : '') + (v.title || v.id);
     const m = document.createElement('div'); m.className = 'm'; m.textContent = fmtDate(v.upload_date);
     info.append(b, m); d.append(info);
+    d.onclick = () => { pushed = true; location.hash = '#v=' + v.id };
+    g.append(d);
+  }
+  $('#sortSel').value = order;
+  $('#btnHide').classList.toggle('on', hideWatched);
+  $('#btnAuto').classList.toggle('on', autoMini);
+  renderLive();
+}
+
+/* ---- 分頁：清單 / 播放（用網址 # 切換，手機返回鍵可回清單） ---- */
+function route(){
+  const m = location.hash.match(/^#v=([\w-]{11})$/);
+  viewMode = m ? 'watch' : 'list';
+  applyBody();
+  if (m && (m[1] !== curId || !started)) play(m[1]);
+  updateMini(); render();
+  if (m) window.scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+$('#btnBack').onclick = () => { if (pushed) history.back(); else location.hash = '#list' };
+
+/* ---- YouTube player ---- */
+const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s);
+window.onYouTubeIframeAPIReady = () => { apiReady = true; if (pending) play(pending) };
+
+function play(id){
+  curId = id; $('#err').textContent = '';
+  const v = byId(id);
+  $('#now').textContent = v ? (v.title || v.id) : id;
+  loadSubs(id);
+  if (!apiReady){ pending = id; render(); return }
+  const start = (v && v.status === 'live') ? 0 : prog[id] > 15 ? Math.floor(prog[id] - 3) : 0;
+  started = true;
+  if (!player){
+    player = new YT.Player('yt', {
+      videoId: id,
+      playerVars: { playsinline: 1, rel: 0, autoplay: 1, start },
+      events: {
+        onReady: e => e.target.setPlaybackRate(+$('#rate').value),
+        onStateChange: e => { if (e.data === YT.PlayerState.ENDED){ watched[curId] = 1; LS.set('hs_watched', watched); step(1) } },
+        onError: e => { $('#err').innerHTML = '無法播放（錯誤 ' + e.data + '）：可能被禁止嵌入，或網頁是用 file:// 開啟。<a style="color:var(--acc)" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + curId + '">到 YouTube 開啟</a>' }
+      }
+    });
+  } else {
+    player.loadVideoById({ videoId: id, startSeconds: start });
+    player.setPlaybackRate(+$('#rate').value);
+  }
+  updateMini(); render();
+}
+
+function step(d){
+  const a = view(); const i = a.findIndex(v => v.id === curId);
+  const n = a[i + d] || (i < 0 ? a[0] : null);
+  if (!n) return;
+  if (viewMode === 'watch') history.replaceState(null, '', '#v=' + n.id);
+  play(n.id);
+}
+
+setInterval(() => {
+  try {
+    if (player && curId && player.getPlayerState && player.getPlayerState() === 1 && !(byId(curId) || {}).status?.match(/^(live|upcoming)$/)){
+      prog[curId] = Math.floor(player.getCurrentTime()); LS.set('hs_prog', prog);
+    }
+  } catch {}
+}, 5000);
+
+/* ---- 子母畫面（頁內浮動小視窗，播放不中斷） ---- */
+function updateMini(){
+  const on = started && (viewMode === 'list' || manualMini || (autoMini && outOfView));
+  $('#box').classList.toggle('mini', on);
+  $('#btnMini').classList.toggle('on', manualMini);
+}
+new IntersectionObserver(([e]) => { outOfView = !e.isIntersecting; updateMini() }, { threshold: 0.15 }).observe($('#stage'));
+$('#btnMini').onclick = () => { manualMini = !manualMini; updateMini() };
+$('#btnAuto').onclick = () => { autoMini = !autoMini; LS.set('hs_auto', autoMini); updateMini(); render() };
+$('#mbExpand').onclick = () => {
+  if (viewMode === 'list'){ pushed = true; location.hash = '#v=' + curId; return }
+  manualMini = false; updateMini(); $('#stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+$('#mbClose').onclick = () => {
+  if (viewMode === 'list'){ try { player.stopVideo() } catch {} started = false; updateMini(); render(); return }
+  manualMini = false; autoMini = false; LS.set('hs_auto', false); updateMini(); render();
+};
+
+(() => { // 拖曳小視窗
+  const box = $('#box'), bar = $('#mbar'); let ox, oy, drag = false;
+  bar.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    const r = box.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top; drag = true;
+    bar.setPointerCapture(e.pointerId);
+  });
+  bar.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const w = box.offsetWidth, h = box.offsetHeight;
+    box.style.right = box.style.bottom = 'auto';
+    box.style.left = Math.max(0, Math.min(innerWidth - w, e.clientX - ox)) + 'px';
+    box.style.top = Math.max(0, Math.min(innerHeight - h, e.clientY - oy)) + 'px';
+  });
+  bar.addEventListener('pointerup', () => drag = false);
+})();
+
+/* ---- 匯入 ---- */
+function parseInput(text){
+  text = text.trim(); if (!text) return [];
+  try {
+    const j = JSON.parse(text);
+    if (Array.isArray(j)) return j.filter(x => x && x.id).map(x => ({ id: x.id, title: x.title, upload_date: x.upload_date, duration_sec: x.duration_sec }));
+  } catch {}
+  const out = [];
+  for (const line of text.split(/\r?\n/)){
+    const l = line.trim();
+    const m = l.match(/(?:v=|youtu\.be\/|shorts\/|live\/)([\w-]{11})/) || l.match(/^([\w-]{11})$/);
+    if (m) out.push({ id: m[1] });
+  }
+  return out;
+}
+$('#btnImport').onclick = () => $('#dlg').showModal();
+async function importText(text){
+  text = text.trim(); if (!text) return '';
+  let j; try { j = JSON.parse(text) } catch {}
+  const list = j && !Array.isArray(j) && j.cues ? [j] : (Array.isArray(j) && j[0] && j[0].cues ? j : []);
+  if (list.length){
+    let n = 0;
+    for (const x of list) if (x.id && Array.isArray(x.cues)){ await IDB.set(x.id, x.cues); hasSubs.add(x.id); n++ }
+    if (curId) loadSubs(curId);
+    render();
+    return `已匯入 ${n} 支影片的字幕`;
+  }
+  const add = parseInput(text);
+  const map = new Map(videos.map(v => [v.id, v]));
+  for (const v of add) map.set(v.id, { ...map.get(v.id), ...v });
+  videos = [...map.values()]; LS.set('hs_videos', videos); render();
+  return `清單共 ${videos.length} 支影片`;
+}
+$('#file').onchange = async e => {
+  const msgs = [];
+  for (const f of e.target.files) msgs.push(await importText(await f.text()));
+  $('#impMsg').textContent = msgs.filter(Boolean).join('；'); e.target.value = '';
+};
+$('#ok').onclick = async () => { const m = await importText($('#ta').value); $('#ta').value = ''; $('#impMsg').textContent = m };
+
+/* ---- 字幕對照 ---- */
+const IDB = {
+  db: null, mem: new Map(),
+  open(){ return new Promise(r => { try {
+    const q = indexedDB.open('hs', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('subs');
+    q.onsuccess = () => { this.db = q.result; r() }; q.onerror = () => r();
+  } catch { r() } }) },
+  keys(){ return new Promise(r => { if (!this.db) return r([...this.mem.keys()]); try {
+    const q = this.db.transaction('subs').objectStore('subs').getAllKeys();
+    q.onsuccess = () => r(q.result || []); q.onerror = () => r([]);
+  } catch { r([]) } }) },
+  get(id){ return new Promise(r => { if (!this.db) return r(this.mem.get(id) || null); try {
+    const q = this.db.transaction('subs').objectStore('subs').get(id);
+    q.onsuccess = () => r(q.result || null); q.onerror = () => r(null);
+  } catch { r(null) } }) },
+  set(id, v){ this.mem.set(id, v); return new Promise(r => { if (!this.db) return r(false); try {
+    const t = this.db.transaction('subs', 'readwrite'); t.objectStore('subs').put(v, id);
+    t.oncomplete = () => r(true); t.onerror = () => r(false);
+  } catch { r(false) } }) }
+};
+let cues = [], cueEls = [], actIdx = -1;
+async function loadSubs(id){
+  const c = await IDB.get(id);
+  if (id !== curId) return;
+  cues = c || []; cueEls = []; actIdx = -1;
+  const body = $('#subBody'); body.textContent = '';
+  $('#subs').hidden = false;
+  if (!cues.length){
+    body.innerHTML = '<div class="nosub">這支影片還沒有字幕。用 build_subs.py 產生字幕 JSON，再從「匯入清單」匯入。</div>';
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  cues.forEach((c, i) => {
+    const d = document.createElement('div'); d.className = 'cue';
+    const t = fmtDur(Math.floor(c.s));
+    d.innerHTML = '<div class="ja"><small></small><span></span></div><div class="zh"></div>';
+    d.querySelector('small').textContent = t   info.append(b, m); d.append(info);
     d.onclick = () => { pushed = true; location.hash = '#v=' + v.id };
     g.append(d);
   }
