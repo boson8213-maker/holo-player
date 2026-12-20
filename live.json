@@ -1,12 +1,20 @@
 {
- "live": [],
- "upcoming": [
+ "live": [
   {
    "id": "5tbPIfJcBzI",
    "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
    "title": "【EN】MY FIRST TIME PLAYING WARFRAME!!  | Warframe【Hyakuto Kyoko/Hololive】",
+   "status": "live",
+   "start": "2026-12-20T02:59:35Z"
+  }
+ ],
+ "upcoming": [
+  {
+   "id": "VXhkmOmlLpc",
+   "ch": "Mela Ch. 熱千めら‐ アソビ★まわり隊!",
+   "title": "熱千めら先生はじめてのめっちゃカメレオン【ホロライブ/熱千めら】",
    "status": "upcoming",
-   "start": "2026-12-20T03:00:00Z"
+   "start": "2026-12-20T13:00:00Z"
   },
   {
    "id": "XRJ-pUOo7gU",
