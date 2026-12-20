@@ -2,20 +2,6 @@
  "live": [],
  "upcoming": [
   {
-   "id": "qDJA1pe2hq4",
-   "ch": "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
-   "title": "AGGoeB7FA8 のライブ配信",
-   "status": "upcoming",
-   "start": "2026-07-08T08:50:51Z"
-  },
-  {
-   "id": "diCzTsREBe4",
-   "ch": "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
-   "title": "nglkasjhgboktirlob のライブ配信",
-   "status": "upcoming",
-   "start": "2026-09-15T04:08:50Z"
-  },
-  {
    "id": "5tbPIfJcBzI",
    "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
    "title": "【EN】MY FIRST TIME PLAYING WARFRAME!!  | Warframe【Hyakuto Kyoko/Hololive】",
@@ -28,13 +14,6 @@
    "title": "【フリーチャット】そぴあのお知らせ掲示板【宙科そぴあ/ホロライブ/アソビ★まわり隊！】",
    "status": "upcoming",
    "start": "2028-06-12T15:00:00Z"
-  },
-  {
-   "id": "4uuYjSf0rpU",
-   "ch": "Mela Ch. 熱千めら‐ アソビ★まわり隊!",
-   "title": "【フリーチャット】概要欄にお知らせ随時追加のじゃ！",
-   "status": "upcoming",
-   "start": "2028-09-24T10:00:00Z"
   }
  ]
 }
