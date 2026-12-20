@@ -110,12 +110,12 @@ def details(ids):
 
 
 def due(pend, now):
-    """有直播進行中，或有預約開台時間落在前後 10 分鐘內，就需要查詢。"""
+    """有直播進行中，或有預約開台時間落在「前 10 分鐘到後 6 小時」內，就需要查詢。"""
     if pend.get("live"):
         return True
     for v in pend.get("upcoming", []):
         t = datetime.fromisoformat(v["start"].replace("Z", "+00:00"))
-        if abs((now - t).total_seconds()) <= 600:
+        if -600 <= (now - t).total_seconds() <= 6 * 3600:   # 預定時間前 10 分鐘到後 6 小時（容許晚開台）
             return True
     return False
 
