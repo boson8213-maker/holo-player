@@ -70,6 +70,27 @@ main{padding:92px 22px 40px 116px;max-width:1500px;margin:0 auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:14px}
 @media (max-width:719px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sec h2{font-size:21px}.sec h2 svg{font-size:28px}}
 .day{margin-top:22px;color:var(--pu);font-weight:600;font-size:14px;letter-spacing:.5px}
+.subnote{color:var(--mute);font-size:13px;margin:4px 0 0 48px}
+.rows{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.row{display:flex;gap:12px;align-items:center;padding:8px;background:linear-gradient(#141d42,#10183a);border:1.5px solid var(--line);border-radius:14px;cursor:pointer;min-width:0;transition:border-color .15s}
+.row:hover{border-color:#5a86ff}
+.row .rt{position:relative;flex:none;width:136px;aspect-ratio:16/9;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,var(--a),var(--b))}
+.row .rt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.row .ghost{position:absolute;right:-4%;bottom:-24%;font-size:64px;font-weight:800;line-height:1;color:#ffffff40}
+.row .rb{flex:1;min-width:0}
+.row .rb b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14.5px;font-weight:600;line-height:1.4;word-break:break-word}
+.row .rb small{display:block;margin-top:2px;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .rs{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:12px;color:var(--mute);padding-right:6px}
+.row .rs b{font-size:15px;color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .rs .badge{position:static;font-size:13px;padding:2px 9px 2px 7px}
+.row .sm{margin-top:5px;color:#b9c4ee;font-size:13px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.nw{padding:14px 16px;background:linear-gradient(#171f4a,#10183a);border:1.5px solid var(--line);border-left:4px solid var(--cy);border-radius:14px;margin-top:10px}
+.nw.lk{cursor:pointer}.nw.lk:hover{border-color:#5a86ff}
+.nw small{color:var(--cy);font-size:12px}
+.nw b{display:block;font-size:16px;margin:2px 0 4px}
+.nw p{color:#c9d2f7;font-size:14px;line-height:1.65;white-space:pre-line}
+.stag{background:var(--acc);color:#001;font-weight:700;font-size:11px;padding:0 7px;border-radius:5px}
+@media (max-width:719px){.row .rt{width:96px}.subnote{margin-left:0}.row .rs b{font-size:13px}}
 .empty{margin-top:14px;padding:30px 18px;text-align:center;color:var(--mute);border:1.5px dashed var(--line);border-radius:18px}
 .empty code{background:#1a2552;padding:1px 6px;border-radius:4px}
 #liveMsg{color:#ff8a8a;font-size:13px;padding:14px 2px}
@@ -163,6 +184,7 @@ textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px
 <symbol id="users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
 <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
 <symbol id="heart" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></symbol>
+<symbol id="music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
 <symbol id="lib" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><polygon points="10 8 16 12 10 16"/></symbol>
 <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
 <symbol id="star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
@@ -249,9 +271,12 @@ let favs = LS.get('hs_fav', []), hist = LS.get('hs_hist', []);
 let chFilter = LS.get('hs_ch', ''), order = LS.get('hs_order', 'new'), hideWatched = LS.get('hs_hide', false), autoMini = LS.get('hs_auto', true);
 let viewMode = 'list', page = 'home', query = '', pushed = false, hasSubs = new Set();
 const TZ = 'Asia/Taipei';
-const VIEWS = ['home', 'members', 'schedule', 'favorites', 'library', 'history'];
-const NAV = [['home', '首頁', 'home'], ['members', '成員', 'users'], ['schedule', '日程', 'cal'], ['favorites', '收藏', 'heart'], ['library', '資料庫', 'lib']];
-let liveList = [], liveStamp = 0, liveMsg = '';
+const VIEWS = ['home', 'members', 'recent', 'music', 'favorites', 'library', 'history'];
+const NAV = [['home', '首頁', 'home'], ['members', '成員', 'users'], ['recent', '近期直播', 'cal'], ['music', '音樂', 'music'], ['library', '資料庫', 'lib']];
+/* 音樂：標題含這些字就算（也可在 streams.json 的影片加 "music": true 強制算，或 false 強制排除） */
+const MUSIC_RE = /歌|ライブ|MV|cover|original|オリジナル|カラオケ|karaoke|music|弾き語り|sing/i;
+const isMusic = v => v.music === true || (v.music !== false && MUSIC_RE.test(v.title || ''));
+let liveList = [], liveStamp = 0, liveMsg = '', newsList = [];
 let curId = null, player = null, apiReady = false, pending = null, manualMini = false, outOfView = false, started = false;
 
 const fmtWhen = iso => new Date(iso).toLocaleString('zh-TW', { timeZone: TZ, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -359,6 +384,36 @@ function sec(cls, icon, title, items, kindFn, emptyMsg, count){
 const liveWait = () => liveStamp ? null : (liveMsg ? '' : '讀取中…');
 function liveMsgEl(){ return el('div', null, liveMsg) }
 
+/* 概要頁用的精簡橫列 */
+const ymd = t => new Date(t).toLocaleDateString('sv-SE', { timeZone: TZ }).replace(/-/g, '');
+const dayLabel = u => u && u.length === 8 ? new Date(`${u.slice(0,4)}-${u.slice(4,6)}-${u.slice(6)}T12:00:00+08:00`).toLocaleDateString('zh-TW', { timeZone: TZ, month: 'long', day: 'numeric', weekday: 'long' }) : '日期不明';
+function mkRow(v, kind){
+  const d = el('div', 'row'); d.tabIndex = 0;
+  const th = el('div', 'rt'); th.style.cssText = avStyle(v.ch);
+  const img = el('img'); img.loading = 'lazy'; img.alt = ''; img.src = 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg'; img.onerror = () => { img.style.display = 'none' };
+  th.append(el('span', 'ghost', initial(v.ch)), img);
+  const b = el('div', 'rb');
+  b.append(el('b', null, (kind === 'arch' && watched[v.id] ? '✓ ' : '') + (v.title || v.id)));
+  const when = kind === 'arch' ? '' : ' · ' + (kind === 'live' ? '開始於 ' : '預計 ') + fmtWhen(v.start);
+  b.append(el('small', null, (v.ch || '—') + when));
+  if (v.summary) b.append(el('p', 'sm', v.summary));
+  const st = el('div', 'rs');
+  if (kind === 'live'){ const x = el('div', 'badge'); x.append(el('i'), document.createTextNode('LIVE')); st.append(x) }
+  else if (kind === 'up'){ const t = el('b'); t.dataset.t = Date.parse(v.start); t.textContent = cd(Math.round((Date.parse(v.start) - Date.now()) / 1000)); st.append(el('small', null, '距離開始'), t) }
+  else { if (v.duration_sec) st.append(el('b', null, fmtDur(v.duration_sec))); if (hasSubs.has(v.id)) st.append(el('span', 'stag', '字幕')) }
+  d.append(th, b, st);
+  d.onclick = () => { pushed = true; location.hash = '#v=' + v.id };
+  d.onkeydown = e => { if (e.key === 'Enter') d.click() };
+  return d;
+}
+
+function mkNews(n){
+  const d = el('article', 'nw');
+  d.append(el('small', null, [n.date, n.ch].filter(Boolean).join(' · ')), el('b', null, n.title || ''), el('p', null, n.text || ''));
+  if (n.id && /^[\w-]{11}$/.test(n.id)){ d.classList.add('lk'); d.onclick = () => { pushed = true; location.hash = '#v=' + n.id } }
+  return d;
+}
+
 function members(){
   const m = new Map();
   for (const v of videos) if (v.ch){ const o = m.get(v.ch) || { n: 0, live: false }; o.n++; m.set(v.ch, o) }
@@ -406,18 +461,40 @@ function render(){
       s.append(g);
     }
     root.append(s);
-  } else if (page === 'schedule'){
-    root.append(sec('live', 'radio', '正在直播', lives(), () => 'live', wait ?? '目前沒有直播'));
-    const s = el('section', 'sec'), h = el('h2', 'soon'); h.innerHTML = ico('clock') + '即將開始'; s.append(h);
-    const U = upcoming();
-    if (!U.length) s.append(el('div', 'empty', wait ?? '目前沒有預約的直播'));
-    let day = '', g = null;
-    for (const v of U){
-      const dk = fmtDay(v.start);
-      if (dk !== day){ day = dk; s.append(el('div', 'day', dk)); g = el('div', 'grid'); s.append(g) }
-      g.append(mkCard(v, 'up'));
+  } else if (page === 'recent'){
+    const s = el('section', 'sec'), h = el('h2'); h.innerHTML = ico('cal') + '近期直播概要'; s.append(h);
+    const liveIds = new Set(liveList.map(v => v.id));
+    const newest = (x, y) => (y.upload_date || '').localeCompare(x.upload_date || '');
+    const cutoff = ymd(Date.now() - 14 * 864e5);
+    let R = videos.filter(v => !liveIds.has(v.id) && (v.upload_date || '') >= cutoff).sort(newest), note = '新聞、正在直播、即將開始，以及最近 14 天的存檔（有摘要的會顯示在標題下）';
+    if (!R.length && videos.length){ R = videos.filter(v => !liveIds.has(v.id)).sort(newest).slice(0, 10); note = '新聞、正在直播、即將開始，以及最新的 10 支存檔（有摘要的會顯示在標題下）' }
+    s.append(el('div', 'subnote', note));
+    if (newsList.length){ s.append(el('div', 'day', '新聞')); newsList.slice(0, 8).forEach(n => s.append(mkNews(n))) }
+    const L = lives(), U = upcoming();
+    if (L.length){ s.append(el('div', 'day', '正在直播')); const r = el('div', 'rows'); L.forEach(v => r.append(mkRow(v, 'live'))); s.append(r) }
+    if (U.length){
+      let day = '', r = null;
+      for (const v of U){
+        const dk = '即將開始 · ' + fmtDay(v.start);
+        if (dk !== day){ day = dk; s.append(el('div', 'day', dk)); r = el('div', 'rows'); s.append(r) }
+        r.append(mkRow(v, 'up'));
+      }
     }
+    let day = '', r = null;
+    for (const v of R){
+      const dk = '存檔 · ' + dayLabel(v.upload_date);
+      if (dk !== day){ day = dk; s.append(el('div', 'day', dk)); r = el('div', 'rows'); s.append(r) }
+      r.append(mkRow(v, 'arch'));
+    }
+    if (!newsList.length && !L.length && !U.length && !R.length) s.append(el('div', 'empty', wait ?? '目前沒有直播，也還沒有存檔'));
     root.append(s); root.append(liveMsgEl()); root.lastChild.id = 'liveMsg';
+  } else if (page === 'music'){
+    const seen = new Set(), M = [];
+    for (const v of [...lives(), ...upcoming(), ...videos.slice().sort((x, y) => (y.upload_date || '').localeCompare(x.upload_date || ''))])
+      if (!seen.has(v.id) && isMusic(v)){ seen.add(v.id); M.push(v) }
+    const s = sec('', 'music', '音樂', M, kindOf, '還沒有音樂相關的影片（標題要有「歌」「ライブ」「cover」等字，或在 streams.json 的影片加 "music": true）', true);
+    s.querySelector('h2').after(el('div', 'subnote', '歌枠、歌ってみた、ライブ等，依標題自動挑出'));
+    root.append(s);
   } else if (page === 'favorites'){
     const a = favs.map(byId).filter(Boolean);
     root.append(sec('', 'heart', '收藏', a, kindOf, '還沒有收藏，點卡片右下角的愛心加入'));
@@ -576,7 +653,7 @@ function parseInput(text){
   text = text.trim(); if (!text) return [];
   try {
     const j = JSON.parse(text);
-    if (Array.isArray(j)) return j.filter(x => x && x.id).map(x => ({ id: x.id, title: x.title, upload_date: x.upload_date, duration_sec: x.duration_sec, ch: x.ch }));
+    if (Array.isArray(j)) return j.filter(x => x && x.id).map(x => ({ id: x.id, title: x.title, upload_date: x.upload_date, duration_sec: x.duration_sec, ch: x.ch, summary: x.summary, music: x.music }));
   } catch {}
   const out = [];
   for (const line of text.split(/\r?\n/)){
@@ -701,6 +778,14 @@ async function loadStreams(){
     videos = [...map.values()]; LS.set('hs_videos', videos); render();
   } catch {}
 }
+async function loadNews(){
+  try {
+    const r = await fetch('news.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (Array.isArray(j)){ newsList = j.filter(n => n && n.title); render() }
+  } catch {}
+}
 setInterval(() => { if (viewMode === 'list' && !document.hidden && Date.now() - liveStamp > 120000) fetchLive() }, 30000);
 
 /* ---- 其他控制 ---- */
@@ -711,7 +796,7 @@ $('#rate').onchange = () => { try { player && player.setPlaybackRate(+$('#rate')
 (async () => {
   await IDB.open();
   (await IDB.keys()).forEach(k => hasSubs.add(k));
-  route(); fetchLive(); loadStreams();
+  route(); fetchLive(); loadStreams(); loadNews();
 })();
 </script>
 </body>
