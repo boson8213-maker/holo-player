@@ -3,127 +3,223 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Holo 直播存檔播放器</title>
+<title>holo Stream Hub</title>
 <style>
-:root{--bg:#0f1117;--card:#181b24;--line:#272b38;--fg:#e8eaf0;--mute:#8a90a2;--acc:#5aa9ff}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Noto Sans TC",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
-header{padding:12px 14px;display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
-h1{font-size:16px;margin:0}
-button,select,input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px}
-button{cursor:pointer}button:active{background:#222736}
-button.on{border-color:var(--acc);color:var(--acc)}
-main{max-width:900px;margin:0 auto}
+:root{--bg:#0a1024;--panel:#121b3d;--card:#141d42;--line:#2a3770;--fg:#eef2ff;--mute:#8e9ac8;--acc:#4a8bff;--cy:#35c8ff;--pu:#a99bff;--live:#ff3d63;color-scheme:dark}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(1200px 600px at 20% -10%,#17265a 0,transparent 60%),var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;min-height:100vh}
+button,select,input{font:inherit;color:var(--fg)}
+button{background:none;border:0;cursor:pointer}
+svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- 頂部 ---------- */
+header{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 22px;padding-top:calc(12px + env(safe-area-inset-top));background:linear-gradient(#0a1024 70%,#0a102400)}
+.logo{display:flex;align-items:center;gap:10px;flex:none;cursor:pointer}
+.logo svg{width:44px;height:44px;filter:drop-shadow(0 0 10px #2b5cff88)}
+.logo b{display:block;font-size:22px;line-height:1.05}
+.logo small{display:block;font-size:11px;color:var(--cy);margin-top:2px}
+#btnBack{display:none;width:40px;height:40px;border-radius:50%;place-items:center;font-size:24px;background:#ffffff12;flex:none}
+body.v-watch #btnBack{display:grid}
+.search{flex:1;max-width:620px;margin:0 auto;display:flex;align-items:center;gap:10px;height:46px;padding:0 18px;border-radius:99px;background:#0d1634;border:1.5px solid #3a4aa0;box-shadow:0 0 18px #2b4cff30 inset}
+.search:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px #3d7bff33}
+.search svg{font-size:20px;color:#c9d3ff}
+.search input{flex:1;min-width:0;background:none;border:0;outline:0}
+.search input::placeholder{color:var(--mute)}
+.tools{display:flex;gap:6px;margin-left:auto;flex:none}
+.tools button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:26px;color:var(--pu)}
+.tools button:hover{background:#ffffff12}
+
+/* ---------- 導覽 ---------- */
+nav.side{position:fixed;left:8px;top:96px;bottom:12px;width:92px;z-index:10;display:flex;flex-direction:column;gap:14px;padding-top:4px}
+nav.side button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0;border-radius:16px;font-size:14px;color:#c4cdf5;border:1.5px solid transparent}
+nav.side button svg{font-size:30px}
+nav.side button.on{background:linear-gradient(#1d3b9a,#14285f);border-color:#4a7dff;color:#fff;box-shadow:0 0 20px #3d7bff55}
+nav.side button:not(.on):hover{background:#ffffff0d}
+nav.bottom{display:none;position:fixed;left:0;right:0;bottom:0;z-index:20;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#0b1230ee;backdrop-filter:blur(12px);border-top:1.5px solid #2b3a85;border-radius:22px 22px 0 0;box-shadow:0 -8px 30px #2b4cff30}
+nav.bottom button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 8px;font-size:12.5px;color:#aeb9ea;position:relative}
+nav.bottom button svg{font-size:26px}
+nav.bottom button.on{color:#fff}
+nav.bottom button.on svg{color:#4aa0ff;filter:drop-shadow(0 0 8px #3d7bffaa)}
+nav.bottom button.on::after{content:"";position:absolute;bottom:-2px;left:22%;right:22%;height:3px;border-radius:3px;background:var(--acc);box-shadow:0 0 10px var(--acc)}
+
+main{padding:92px 22px 40px 116px;max-width:1500px;margin:0 auto}
+@media (max-width:719px){
+  nav.side{display:none}nav.bottom{display:flex}
+  main{padding:132px 14px calc(100px + env(safe-area-inset-bottom))}
+  header{flex-wrap:wrap;gap:10px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
+  .logo svg{width:36px;height:36px}.logo b{font-size:18px}
+  .search{order:3;flex:1 1 100%;max-width:none;height:42px}
+  .tools button{width:38px;height:38px;font-size:23px}
+}
+
+/* ---------- 首頁內容 ---------- */
+.banner{position:relative;height:190px;border-radius:26px;border:1.5px solid #3a4aa0;margin-bottom:56px;background:radial-gradient(500px 220px at 85% 10%,#ffffff55,transparent 70%),linear-gradient(120deg,#a9d8ff 0%,#6fa8ff 35%,#7a62ff 70%,#d79bff 100%);box-shadow:0 10px 40px #2b4cff30}
+.banner .orbs{position:absolute;left:18px;right:18px;bottom:-30px;display:flex;overflow:hidden;padding:0 0 4px}
+.orb{width:92px;height:92px;border-radius:50%;margin-right:-14px;flex:none;display:grid;place-items:center;font-size:38px;font-weight:700;color:#fff;border:4px solid #fffc;box-shadow:0 6px 16px #0003;background:linear-gradient(135deg,var(--a),var(--b))}
+.banner h2{position:absolute;right:26px;top:22px;text-align:right;font-size:28px;line-height:1.15;color:#fff;text-shadow:0 2px 14px #2b1c8a99}
+.banner h2 small{display:block;font-size:13px;font-weight:500;opacity:.92;margin-top:6px}
+@media (max-width:719px){.banner{height:130px;border-radius:20px;margin-bottom:44px}.orb{width:60px;height:60px;font-size:24px;border-width:3px}.banner h2{font-size:19px;right:16px;top:14px}}
+.sec{margin-top:30px}
+.sec:first-child{margin-top:0}
+.sec h2{display:flex;align-items:center;gap:12px;font-size:26px}
+.sec h2 svg{font-size:36px}
+.sec h2.live svg{color:var(--live);filter:drop-shadow(0 0 8px #ff3d6388)}
+.sec h2.soon svg{color:var(--cy)}
+.cnt{margin-left:4px;padding:1px 10px;border-radius:99px;font-size:12px;font-weight:500;background:#8b6cff30;color:#c9bcff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:14px}
+@media (max-width:719px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sec h2{font-size:21px}.sec h2 svg{font-size:28px}}
+.day{margin-top:22px;color:var(--pu);font-weight:600;font-size:14px;letter-spacing:.5px}
+.empty{margin-top:14px;padding:30px 18px;text-align:center;color:var(--mute);border:1.5px dashed var(--line);border-radius:18px}
+.empty code{background:#1a2552;padding:1px 6px;border-radius:4px}
+#liveMsg{color:#ff8a8a;font-size:13px;padding:14px 2px}
+.ltools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ltools select,.ltools button,.pill{background:#121b3d;border:1px solid var(--line);border-radius:99px;padding:8px 16px}
+.ltools button.on,.pill.on{border-color:var(--acc);color:var(--acc)}
+.ltools select{max-width:100%}
+
+/* ---------- 卡片 ---------- */
+.card{position:relative;background:linear-gradient(#141d42,#10183a);border:1.5px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s;min-width:0}
+.card:hover{transform:translateY(-3px);border-color:#5a86ff;box-shadow:0 10px 30px #2b4cff40}
+.card.cur{border-color:var(--acc)}
+.thumb{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,var(--a),var(--b));overflow:hidden}
+.thumb .ghost{position:absolute;right:-4%;bottom:-24%;font-size:110px;font-weight:800;line-height:1;color:#ffffff40}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.badge{position:absolute;left:8px;bottom:8px;display:flex;align-items:center;gap:6px;padding:3px 11px 3px 8px;border-radius:8px;background:var(--live);color:#fff;font-weight:700;font-size:15px;box-shadow:0 0 14px #ff3d6380}
+.badge i{width:9px;height:9px;border-radius:50%;background:#fff;animation:pl 1.4s infinite}
+@keyframes pl{50%{opacity:.3}}
+.count{position:absolute;right:8px;top:8px;padding:5px 12px 4px;border-radius:12px;background:#0b1230b8;backdrop-filter:blur(6px);border:1px solid #ffffff30;text-align:center;line-height:1.2}
+.count small{display:block;font-size:11px;color:#cfd8ff}
+.count b{font-size:18px;font-variant-numeric:tabular-nums;letter-spacing:.5px;white-space:nowrap}
+.dur{position:absolute;right:8px;bottom:8px;background:#000c;font-size:12px;padding:1px 7px;border-radius:6px}
+.tag{position:absolute;left:8px;top:8px;background:var(--acc);color:#001;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px}
+.pg{height:3px;background:var(--line)}.pg i{display:block;height:100%;background:var(--acc)}
+.card h3{font-size:15px;font-weight:600;line-height:1.45;padding:10px 12px 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:3.6em;word-break:break-word}
+.card.w h3{color:var(--mute)}
+.who{display:flex;align-items:center;gap:8px;padding:4px 44px 4px 12px;color:#c9d2f7;font-size:14px}
+.who .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.when{padding:0 44px 12px 12px;color:var(--mute);font-size:12px}
+.av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));border:2px solid #ffffff55}
+.vf{width:17px;height:17px;flex:none}
+.fav{position:absolute;right:6px;bottom:6px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:19px;color:var(--mute)}
+.fav:hover{background:#ffffff14}
+.fav.on{color:#ff6b9a}.fav.on svg{fill:#ff6b9a}
+.mem{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 10px;text-align:center}
+.mem .av{width:84px;height:84px;font-size:34px;border-width:3px}
+.mem b{display:flex;align-items:center;gap:6px;max-width:100%}
+.mem small{color:var(--mute)}
+.mem .live{color:#ff8a9c;font-size:12px}
+
+/* ---------- 播放頁 ---------- */
+body.v-watch #pageBody{display:none}
+body.v-watch .wl{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){body.v-watch .wl{grid-template-columns:1fr}}
 #stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;display:grid;place-items:center;color:var(--mute);font-size:13px}
-#box{position:absolute;inset:0;background:#000}
+#box{position:absolute;inset:0;background:#000;border-radius:16px;overflow:hidden;border:1.5px solid var(--line)}
 #box iframe,#box #yt{width:100%;height:100%;border:0}
-#box.mini{position:fixed;inset:auto;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:min(62vw,340px);height:auto;aspect-ratio:16/9;z-index:50;border-radius:10px;overflow:hidden;box-shadow:0 8px 30px #000a;border:1px solid var(--line)}
+#box.mini{position:fixed;inset:auto;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:min(62vw,340px);height:auto;aspect-ratio:16/9;z-index:50;border-radius:12px;box-shadow:0 8px 30px #000a;border:1.5px solid #4a7dff}
+@media (max-width:719px){#box.mini{bottom:calc(86px + env(safe-area-inset-bottom))}}
 .mbar{display:none;position:absolute;top:0;left:0;right:0;height:30px;z-index:2;background:linear-gradient(#000c,#0000);touch-action:none;cursor:grab;justify-content:flex-end;gap:2px;padding:2px}
 #box.mini .mbar{display:flex}
-.mbar button{background:#0008;border:0;padding:2px 9px;border-radius:6px}
-#now{padding:10px 14px;font-weight:600}
-#ctrl{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 12px}
-#tools{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
-#q{flex:1 1 140px;min-width:0}
-#chSel{max-width:100%}
-ul{list-style:none;margin:0;padding:0}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;padding:12px 14px 110px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer}
-.card:active{background:#222736}
-.card.cur{border-color:var(--acc)}
-.thumb{position:relative;aspect-ratio:16/9;background:#000}
-.thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.dur{position:absolute;right:6px;bottom:6px;background:#000c;font-size:11px;padding:1px 5px;border-radius:4px}
-.tag{position:absolute;left:6px;top:6px;background:var(--acc);color:#001;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px}
-.card .info{padding:8px 10px 10px}
-.card .info b{font-weight:500;font-size:14px;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.card .info .m{color:var(--mute);font-size:12px;margin-top:3px}
-.card.w .info b{color:var(--mute)}
-.pg{height:3px;background:var(--line)}.pg i{display:block;height:100%;background:var(--acc)}
-.empty{padding:28px 18px;color:var(--mute);grid-column:1/-1}
-#btnBack{display:none}
-body.v-watch #btnBack{display:inline-block}
-body.v-watch #btnImport,body.v-watch #tools,body.v-watch #grid,body.v-watch #tabs,body.v-watch #nowPage{display:none}
-body.v-list #now,body.v-list #err,body.v-list #ctrl,body.v-list #subs,body.v-list #stage>span{display:none!important}
+.mbar button{background:#0008;border:0;padding:2px 9px;border-radius:6px;color:#fff}
+#now{padding:12px 2px 0;font-weight:700;font-size:18px;line-height:1.4}
+#nowMeta{padding:2px 2px 8px;color:var(--mute);font-size:13px}
+#err{color:#ff8a8a;padding:0 2px 8px;font-size:13px}
+#ctrl{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 12px}
+#ctrl button,#ctrl select{background:#121b3d;border:1px solid var(--line);border-radius:99px;padding:8px 16px}
+#ctrl button:active{background:#1d2a66}
+#ctrl button.on{border-color:var(--acc);color:var(--acc)}
+#btnFav.on{border-color:#ff6b9a;color:#ff6b9a}
+#btnFav svg{vertical-align:-2px;margin-right:4px}
+#btnFav.on svg{fill:#ff6b9a}
+body.v-list #now,body.v-list #nowMeta,body.v-list #err,body.v-list #ctrl,body.v-list #subs,body.v-list #stage>span{display:none!important}
 body.v-list #stage{aspect-ratio:auto;height:0;overflow:visible}
 body.v-list #box:not(.mini){display:none}
-#today{font-size:12px;color:var(--mute);margin-top:1px}
-#tabs{display:flex;border-bottom:1px solid var(--line)}
-#tabs .tab{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:11px 0;color:var(--mute)}
-#tabs .tab.on{color:var(--fg);border-bottom-color:var(--acc);font-weight:600}
-.sec{padding:14px 14px 8px;font-weight:600;display:flex;align-items:center;gap:8px}
-.dot{width:9px;height:9px;border-radius:50%;background:#ff4d5e;animation:pl 1.4s infinite}
-@keyframes pl{50%{opacity:.3}}
-.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;padding:0 14px}
-#nowPage{padding-bottom:110px}
-#liveMsg{color:#ff8a8a;font-size:13px;padding:10px 14px}
-.tag.live{background:#ff4d5e;color:#fff}.tag.up{background:#e6a23c}
-body.p-now #tools,body.p-now #grid{display:none}
-body.p-past #nowPage{display:none}
-.empty code{background:var(--card);padding:1px 6px;border-radius:4px}
-dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:min(92vw,520px)}
-dialog::backdrop{background:#000a}
-textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:13px monospace}
-#err{color:#ff8a8a;padding:0 14px 8px;font-size:13px}
-#subs{margin:0 14px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
-#subHead{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
-#subHead label{margin-left:10px;color:var(--mute)}
-#subBody{max-height:240px;overflow-y:auto;position:relative;overscroll-behavior:contain}
-.cue{padding:7px 12px;cursor:pointer;border-left:3px solid transparent}
-.cue.act{background:#1a2234;border-left-color:var(--acc)}
+#subs{border:1.5px solid var(--line);border-radius:16px;background:#0e1633;overflow:hidden}
+#subHead{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+#subHead label{margin-left:12px;color:var(--mute);font-size:13px}
+#subBody{max-height:62vh;overflow-y:auto;position:relative;overscroll-behavior:contain}
+@media (max-width:900px){#subBody{max-height:260px}}
+.cue{padding:8px 14px;cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid #1b2552}
+.cue.act{background:#1a2650;border-left-color:var(--acc)}
 .cue .ja{color:var(--fg)}
 .cue .zh{color:#9fd0ff;margin-top:1px}
 .cue small{color:var(--mute);font-size:11px;margin-right:6px}
-.nosub{padding:14px;color:var(--mute);font-size:13px}
+.nosub{padding:22px 14px;color:var(--mute);font-size:13px}
 #subs.hja .ja,#subs.hzh .zh{display:none}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- 匯入視窗 ---------- */
+dialog{background:#0e1633;color:var(--fg);border:1.5px solid #3a4aa0;border-radius:18px;width:min(92vw,520px);padding:18px}
+dialog::backdrop{background:#050816cc}
+dialog button{background:#1a2552;border:1px solid #34439a;border-radius:10px;padding:8px 14px}
+dialog code{background:#1a2552;padding:1px 6px;border-radius:4px}
+textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;font:13px monospace}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></symbol>
+<symbol id="lib" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><polygon points="10 8 16 12 10 16"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+<symbol id="hist" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/><polyline points="12 7 12 12 15 14"/></symbol>
+<symbol id="set" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+<symbol id="radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></symbol>
+<linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee0ff"/><stop offset="1" stop-color="#2b5cff"/></linearGradient>
+</defs>
+</svg>
+
 <header>
-  <button id="btnBack">← 清單</button>
-  <div style="flex:1;min-width:0"><h1>Holo 直播存檔播放器</h1><div id="today"></div></div>
-  <button id="btnImport">匯入清單</button>
+  <button id="btnBack" aria-label="返回"><svg class="i"><use href="#back"/></svg></button>
+  <div class="logo" id="logo" role="link" tabindex="0" aria-label="回首頁">
+    <svg viewBox="0 0 48 48"><path d="M8 6l34 18L8 42z" fill="url(#lg)"/><path d="M8 6l34 18-6 3z" fill="#fff3"/></svg>
+    <div><b>holo<br>Stream Hub</b><small>Hololive Live &amp; Archive</small></div>
+  </div>
+  <label class="search"><svg class="i"><use href="#search"/></svg><input id="q" type="search" placeholder="搜尋成員、直播、影片…" autocomplete="off"></label>
+  <div class="tools">
+    <button id="btnFavs" aria-label="收藏"><svg class="i" style="fill:currentColor"><use href="#star"/></svg></button>
+    <button id="btnHist" aria-label="觀看紀錄"><svg class="i"><use href="#hist"/></svg></button>
+    <button id="btnImport" aria-label="匯入清單／設定"><svg class="i"><use href="#set"/></svg></button>
+  </div>
 </header>
+
+<nav class="side" id="side"></nav>
+<nav class="bottom" id="bottom"></nav>
+
 <main>
-  <div id="stage">
-    <span>選一支影片開始播放</span>
-    <div id="box">
-      <div class="mbar" id="mbar"><button id="mbExpand" title="回到大畫面">⤢</button><button id="mbClose" title="關閉子母畫面">✕</button></div>
-      <div id="yt"></div>
+  <div class="wl">
+    <div>
+      <div id="stage">
+        <span>選一支影片開始播放</span>
+        <div id="box">
+          <div class="mbar" id="mbar"><button id="mbExpand" title="回到大畫面">⤢</button><button id="mbClose" title="關閉子母畫面">✕</button></div>
+          <div id="yt"></div>
+        </div>
+      </div>
+      <div id="now">—</div>
+      <div id="nowMeta"></div>
+      <div id="err"></div>
+      <div id="ctrl">
+        <button id="prev">⏮ 上一支</button>
+        <button id="next">下一支 ⏭</button>
+        <button id="btnFav"><svg class="i"><use href="#heart"/></svg><span>收藏</span></button>
+        <button id="btnMini">子母畫面</button>
+        <button id="btnAuto" class="on" title="捲到播放器之外時自動縮成小視窗">自動縮小</button>
+        <select id="rate"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+      </div>
     </div>
+    <section id="subs" hidden>
+      <div id="subHead"><b>字幕對照</b><span><label><input type="checkbox" id="showJa" checked> 日文</label><label><input type="checkbox" id="showZh" checked> 繁中</label></span></div>
+      <div id="subBody"></div>
+    </section>
   </div>
-  <div id="now">—</div>
-  <div id="err"></div>
-  <div id="ctrl">
-    <button id="prev">⏮ 上一支</button>
-    <button id="next">下一支 ⏭</button>
-    <button id="btnMini">子母畫面</button>
-    <button id="btnAuto" class="on" title="捲到播放器之外時自動縮成小視窗">自動縮小</button>
-    <select id="rate"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
-  </div>
-  <section id="subs" hidden>
-    <div id="subHead"><b>字幕對照</b><span><label><input type="checkbox" id="showJa" checked> 日文</label><label><input type="checkbox" id="showZh" checked> 繁中</label></span></div>
-    <div id="subBody"></div>
-  </section>
-  <nav id="tabs">
-    <button class="tab on" data-p="now">直播</button>
-    <button class="tab" data-p="past">歷史直播</button>
-  </nav>
-  <section id="nowPage">
-    <div class="sec"><span class="dot"></span>正在直播</div>
-    <div class="cgrid" id="liveGrid"></div>
-    <div class="sec">⏰ 即將直播</div>
-    <div class="cgrid" id="upGrid"></div>
-    <div id="liveMsg"></div>
-  </section>
-  <div id="tools">
-    <input id="q" type="search" placeholder="搜尋標題…">
-    <select id="chSel"></select>
-    <select id="sortSel"><option value="new">日期 新→舊</option><option value="old">日期 舊→新</option><option value="title">標題</option><option value="dur">時長</option></select>
-    <button id="btnHide">隱藏已看</button>
-  </div>
-  <div id="grid"></div>
+  <div id="pageBody"></div>
 </main>
 
 <dialog id="dlg">
@@ -142,28 +238,52 @@ textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px
 
 <script>
 const $ = s => document.querySelector(s);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e };
+const ico = n => `<svg class="i"><use href="#${n}"/></svg>`;
 const LS = {
   get(k, d){ try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d } catch { return d } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
 };
 let videos = LS.get('hs_videos', []), watched = LS.get('hs_watched', {}), prog = LS.get('hs_prog', {});
+let favs = LS.get('hs_fav', []), hist = LS.get('hs_hist', []);
 let chFilter = LS.get('hs_ch', ''), order = LS.get('hs_order', 'new'), hideWatched = LS.get('hs_hide', false), autoMini = LS.get('hs_auto', true);
-let viewMode = 'list', pushed = false, hasSubs = new Set();
+let viewMode = 'list', page = 'home', query = '', pushed = false, hasSubs = new Set();
 const TZ = 'Asia/Taipei';
-let liveList = [], liveStamp = 0, liveMsg = '', page = LS.get('hs_page', 'now');
-const fmtWhen = iso => new Date(iso).toLocaleString('zh-TW', { timeZone: TZ, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
-const applyBody = () => { document.body.className = 'v-' + viewMode + ' p-' + page };
-const syncTabs = () => document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.p === page));
+const VIEWS = ['home', 'members', 'schedule', 'favorites', 'library', 'history'];
+const NAV = [['home', '首頁', 'home'], ['members', '成員', 'users'], ['schedule', '日程', 'cal'], ['favorites', '收藏', 'heart'], ['library', '資料庫', 'lib']];
+let liveList = [], liveStamp = 0, liveMsg = '';
 let curId = null, player = null, apiReady = false, pending = null, manualMini = false, outOfView = false, started = false;
 
+const fmtWhen = iso => new Date(iso).toLocaleString('zh-TW', { timeZone: TZ, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+const fmtDay = iso => new Date(iso).toLocaleDateString('zh-TW', { timeZone: TZ, month: 'long', day: 'numeric', weekday: 'long' });
 const fmtDate = d => d && d.length === 8 ? `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}` : (d || '');
 const fmtDur = s => { if (!s) return ''; const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
   return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0') };
 const byId = id => videos.find(v => v.id === id) || liveList.find(v => v.id === id);
+const kindOf = v => v.status === 'live' ? 'live' : v.status === 'upcoming' ? 'up' : 'arch';
+const isFav = id => favs.includes(id);
+const STALE_MS = 12 * 3600 * 1000; // 預約時間已過超過 12 小時的（多半是沒開成的空殼預約）不顯示
 
+/* 頻道頭像：用名字算顏色，第一個字當圖示 */
+const initial = ch => [...(ch || '?')][0];
+const avStyle = ch => { let h = 0; for (const c of (ch || '?')) h = (h * 31 + c.codePointAt(0)) % 360; return `--a:hsl(${h} 80% 68%);--b:hsl(${(h + 50) % 360} 75% 52%)` };
+const VERIFIED = '<svg class="vf" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#2f7bff"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const cd = sec => {
+  if (sec <= 0) return '即將開始';
+  const p = n => String(n).padStart(2, '0'), d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return (d ? d + '天 ' : '') + p(h) + ':' + p(m) + ':' + p(s);
+};
+const tick = () => document.querySelectorAll('[data-t]').forEach(e => { e.textContent = cd(Math.round((+e.dataset.t - Date.now()) / 1000)) });
+setInterval(tick, 1000);
+
+const upcoming = () => liveList.filter(v => v.status === 'upcoming' && new Date(v.start) > Date.now() - STALE_MS).sort((a, b) => new Date(a.start) - new Date(b.start));
+const lives = () => liveList.filter(v => v.status === 'live').sort((a, b) => new Date(b.start) - new Date(a.start));
+const hit = v => ((v.title || v.id) + ' ' + (v.ch || '')).toLowerCase().includes(query);
+
+/* 資料庫清單（頻道篩選、排序、隱藏已看；有搜尋字時也套用） */
 function view(){
-  const q = $('#q').value.trim().toLowerCase();
-  let a = videos.filter(v => (!q || (v.title || v.id).toLowerCase().includes(q)) && !(hideWatched && watched[v.id]) && (!chFilter || v.ch === chFilter));
+  let a = videos.filter(v => (!query || hit(v)) && !(hideWatched && watched[v.id]) && (!chFilter || v.ch === chFilter));
   const cmp = {
     new: (x, y) => (y.upload_date || '').localeCompare(x.upload_date || ''),
     old: (x, y) => (x.upload_date || '').localeCompare(y.upload_date || ''),
@@ -173,58 +293,192 @@ function view(){
   a.sort(cmp[order] || cmp.new);
   return a;
 }
-
-function render(){
-  const g = $('#grid'); g.textContent = '';
-  const a = view();
-  if (!videos.length){
-    g.innerHTML = '<div class="empty">還沒有清單。等排程產生 <code>streams.json</code>，或按右上角「匯入清單」手動貼上。</div>';
-  }
-  for (const v of a){
-    const d = document.createElement('div');
-    d.className = 'card' + (v.id === curId ? ' cur' : '') + (watched[v.id] ? ' w' : '');
-    const th = document.createElement('div'); th.className = 'thumb';
-    const img = document.createElement('img');
-    img.loading = 'lazy'; img.alt = ''; img.src = 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg';
-    img.onerror = () => { img.style.display = 'none' };
-    th.append(img);
-    if (hasSubs.has(v.id)){ const t = document.createElement('span'); t.className = 'tag'; t.textContent = '字幕'; th.append(t) }
-    if (v.duration_sec){ const du = document.createElement('span'); du.className = 'dur'; du.textContent = fmtDur(v.duration_sec); th.append(du) }
-    d.append(th);
-    if (prog[v.id] && v.duration_sec && !watched[v.id]){
-      const pg = document.createElement('div'); pg.className = 'pg';
-      pg.innerHTML = '<i style="width:' + Math.min(100, prog[v.id] / v.duration_sec * 100) + '%"></i>';
-      d.append(pg);
-    }
-    const info = document.createElement('div'); info.className = 'info';
-    const b = document.createElement('b'); b.textContent = (watched[v.id] ? '✓ ' : '') + (v.title || v.id);
-    const m = document.createElement('div'); m.className = 'm'; m.textContent = (v.ch ? v.ch + ' · ' : '') + fmtDate(v.upload_date);
-    info.append(b, m); d.append(info);
-    d.onclick = () => { pushed = true; location.hash = '#v=' + v.id };
-    g.append(d);
-  }
-  const chs = [...new Set(videos.map(v => v.ch).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'zh-Hant'));
-  if (chFilter && !chs.includes(chFilter)) chFilter = '';
-  const cs = $('#chSel'); cs.hidden = chs.length < 2; cs.textContent = '';
-  for (const [val, txt] of [['', '全部頻道'], ...chs.map(c => [c, c])]){ const o = document.createElement('option'); o.value = val; o.textContent = txt; cs.append(o) }
-  cs.value = chFilter;
-  $('#sortSel').value = order;
-  $('#btnHide').classList.toggle('on', hideWatched);
-  $('#btnAuto').classList.toggle('on', autoMini);
-  renderLive();
+function searchAll(){
+  const liveIds = new Set(liveList.map(v => v.id));
+  const L = [...lives(), ...upcoming()].filter(hit);
+  const A = videos.filter(v => !liveIds.has(v.id) && hit(v)).sort((x, y) => (y.upload_date || '').localeCompare(x.upload_date || ''));
+  return [...L, ...A];
 }
 
-/* ---- 分頁：清單 / 播放（用網址 # 切換，手機返回鍵可回清單） ---- */
+/* ---- 卡片 ---- */
+function mkCard(v, kind){
+  const d = el('article', 'card' + (v.id === curId ? ' cur' : '') + (kind === 'arch' && watched[v.id] ? ' w' : ''));
+  d.tabIndex = 0;
+  const th = el('div', 'thumb'); th.style.cssText = avStyle(v.ch);
+  th.append(el('span', 'ghost', initial(v.ch)));
+  const img = el('img'); img.loading = 'lazy'; img.alt = ''; img.src = 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg';
+  img.onerror = () => { img.style.display = 'none' }; th.append(img);
+  if (kind === 'live'){ const b = el('div', 'badge'); b.append(el('i'), document.createTextNode('LIVE')); th.append(b) }
+  if (kind === 'up'){
+    const c = el('div', 'count'), t = el('b'); t.dataset.t = Date.parse(v.start); t.textContent = cd(Math.round((Date.parse(v.start) - Date.now()) / 1000));
+    c.append(el('small', null, '距離開始'), t); th.append(c);
+  }
+  if (kind === 'arch'){
+    if (hasSubs.has(v.id)) th.append(el('span', 'tag', '字幕'));
+    if (v.duration_sec) th.append(el('span', 'dur', fmtDur(v.duration_sec)));
+  }
+  d.append(th);
+  if (kind === 'arch' && prog[v.id] && v.duration_sec && !watched[v.id]){
+    const pg = el('div', 'pg'), i = el('i'); i.style.width = Math.min(100, prog[v.id] / v.duration_sec * 100) + '%'; pg.append(i); d.append(pg);
+  }
+  d.append(el('h3', null, (kind === 'arch' && watched[v.id] ? '✓ ' : '') + (v.title || v.id)));
+  const w = el('div', 'who'), av = el('span', 'av', initial(v.ch)); av.style.cssText = avStyle(v.ch);
+  w.append(av, el('span', 'name', v.ch || '—'));
+  if (v.ch) w.insertAdjacentHTML('beforeend', VERIFIED);
+  d.append(w);
+  const when = kind === 'arch' ? fmtDate(v.upload_date) : (kind === 'live' ? '開始於 ' : '預計 ') + fmtWhen(v.start);
+  d.append(el('div', 'when', when || ' '));
+  const f = el('button', 'fav' + (isFav(v.id) ? ' on' : '')); f.dataset.fav = v.id; f.setAttribute('aria-label', '收藏'); f.innerHTML = ico('heart');
+  f.onclick = e => { e.stopPropagation(); toggleFav(v.id) };
+  d.append(f);
+  d.onclick = () => { pushed = true; location.hash = '#v=' + v.id };
+  d.onkeydown = e => { if (e.key === 'Enter') d.click() };
+  return d;
+}
+function toggleFav(id){
+  favs = isFav(id) ? favs.filter(x => x !== id) : [id, ...favs]; LS.set('hs_fav', favs);
+  document.querySelectorAll('[data-fav="' + id + '"]').forEach(b => b.classList.toggle('on', isFav(id)));
+  updateFavBtn();
+  if (viewMode === 'list' && page === 'favorites' && !query) render();
+}
+function updateFavBtn(){
+  const on = !!curId && isFav(curId), b = $('#btnFav');
+  b.classList.toggle('on', on); b.querySelector('span').textContent = on ? '已收藏' : '收藏';
+}
+
+/* ---- 各頁面 ---- */
+function sec(cls, icon, title, items, kindFn, emptyMsg, count){
+  const s = el('section', 'sec'), h = el('h2', cls);
+  h.innerHTML = ico(icon); h.append(document.createTextNode(title));
+  if (count) h.append(el('span', 'cnt', items.length + ' 筆'));
+  s.append(h);
+  if (!items.length){ if (emptyMsg) s.append(el('div', 'empty', emptyMsg)) }
+  else { const g = el('div', 'grid'); items.forEach(v => g.append(mkCard(v, kindFn(v)))); s.append(g) }
+  return s;
+}
+const liveWait = () => liveStamp ? null : (liveMsg ? '' : '讀取中…');
+function liveMsgEl(){ return el('div', null, liveMsg) }
+
+function members(){
+  const m = new Map();
+  for (const v of videos) if (v.ch){ const o = m.get(v.ch) || { n: 0, live: false }; o.n++; m.set(v.ch, o) }
+  for (const v of liveList) if (v.ch){ const o = m.get(v.ch) || { n: 0, live: false }; if (v.status === 'live') o.live = true; m.set(v.ch, o) }
+  return [...m].sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant'));
+}
+
+function render(){
+  const root = $('#pageBody'); root.textContent = '';
+  const act = query ? '' : page;
+  document.querySelectorAll('#side button,#bottom button').forEach(b => b.classList.toggle('on', viewMode === 'list' && b.dataset.p === act));
+  updateFavBtn();
+  if (viewMode !== 'list') return;
+  const wait = liveWait();
+
+  if (query){
+    const r = searchAll();
+    root.append(sec('', 'search', '搜尋「' + $('#q').value.trim() + '」', r, kindOf, '找不到相符的成員或影片', true));
+  } else if (page === 'home'){
+    const b = el('div', 'banner');
+    b.innerHTML = '<h2>holo Stream Hub<small id="today"></small></h2>';
+    const orbs = el('div', 'orbs');
+    members().slice(0, 12).forEach(([ch]) => { const o = el('span', 'orb', initial(ch)); o.style.cssText = avStyle(ch); orbs.append(o) });
+    b.append(orbs); root.append(b);
+    root.append(sec('live', 'radio', '正在直播', lives(), () => 'live', wait ?? '目前沒有直播'));
+    root.append(sec('soon', 'clock', '即將開始', upcoming(), () => 'up', wait ?? '目前沒有預約的直播'));
+    root.append(liveMsgEl()); root.lastChild.id = 'liveMsg';
+    setToday();
+  } else if (page === 'members'){
+    const s = el('section', 'sec'), h = el('h2'); h.innerHTML = ico('users') + '成員'; s.append(h);
+    const ms = members();
+    if (!ms.length) s.append(el('div', 'empty', '還沒有成員資料（影片清單需要有 ch 頻道名稱欄位）'));
+    else {
+      const g = el('div', 'grid');
+      for (const [ch, o] of ms){
+        const c = el('article', 'card mem'); c.tabIndex = 0;
+        const av = el('span', 'av', initial(ch)); av.style.cssText = avStyle(ch);
+        const nm = el('b', null, ch); nm.insertAdjacentHTML('beforeend', VERIFIED);
+        c.append(av, nm, el('small', null, o.n + ' 支存檔'));
+        if (o.live) c.append(el('small', 'live', '● 直播中'));
+        c.onclick = () => { chFilter = ch; LS.set('hs_ch', chFilter); go('library') };
+        c.onkeydown = e => { if (e.key === 'Enter') c.click() };
+        g.append(c);
+      }
+      s.append(g);
+    }
+    root.append(s);
+  } else if (page === 'schedule'){
+    root.append(sec('live', 'radio', '正在直播', lives(), () => 'live', wait ?? '目前沒有直播'));
+    const s = el('section', 'sec'), h = el('h2', 'soon'); h.innerHTML = ico('clock') + '即將開始'; s.append(h);
+    const U = upcoming();
+    if (!U.length) s.append(el('div', 'empty', wait ?? '目前沒有預約的直播'));
+    let day = '', g = null;
+    for (const v of U){
+      const dk = fmtDay(v.start);
+      if (dk !== day){ day = dk; s.append(el('div', 'day', dk)); g = el('div', 'grid'); s.append(g) }
+      g.append(mkCard(v, 'up'));
+    }
+    root.append(s); root.append(liveMsgEl()); root.lastChild.id = 'liveMsg';
+  } else if (page === 'favorites'){
+    const a = favs.map(byId).filter(Boolean);
+    root.append(sec('', 'heart', '收藏', a, kindOf, '還沒有收藏，點卡片右下角的愛心加入'));
+  } else if (page === 'history'){
+    const a = hist.map(byId).filter(Boolean);
+    root.append(sec('', 'hist', '觀看紀錄', a, kindOf, '尚無觀看紀錄'));
+  } else if (page === 'library'){
+    const a = view();
+    const s = sec('', 'lib', '資料庫', a, () => 'arch', null);
+    if (!videos.length){ const e = el('div', 'empty'); e.innerHTML = '還沒有清單。等排程產生 <code>streams.json</code>，或按右上角設定圖示「匯入清單」手動貼上。'; s.append(e) }
+    else if (!a.length) s.append(el('div', 'empty', '沒有符合條件的影片'));
+    const t = el('div', 'ltools');
+    const chs = [...new Set(videos.map(v => v.ch).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'zh-Hant'));
+    if (chFilter && !chs.includes(chFilter)) chFilter = '';
+    if (chs.length > 1){
+      const cs = el('select');
+      for (const [val, txt] of [['', '全部頻道'], ...chs.map(c => [c, c])]){ const o = el('option', null, txt); o.value = val; cs.append(o) }
+      cs.value = chFilter; cs.onchange = e => { chFilter = e.target.value; LS.set('hs_ch', chFilter); render() }; t.append(cs);
+    }
+    const ss = el('select');
+    for (const [val, txt] of [['new', '日期 新→舊'], ['old', '日期 舊→新'], ['title', '標題'], ['dur', '時長']]){ const o = el('option', null, txt); o.value = val; ss.append(o) }
+    ss.value = order; ss.onchange = e => { order = e.target.value; LS.set('hs_order', order); render() }; t.append(ss);
+    const hb = el('button', hideWatched ? 'on' : '', '隱藏已看'); hb.onclick = () => { hideWatched = !hideWatched; LS.set('hs_hide', hideWatched); render() }; t.append(hb);
+    s.querySelector('h2').after(t);
+    root.append(s);
+  }
+  $('#btnAuto').classList.toggle('on', autoMini);
+  tick();
+}
+const setToday = () => { const t = $('#today'); if (t) t.textContent = '今天 ' + new Date().toLocaleDateString('zh-TW', { timeZone: TZ, year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }) };
+setInterval(setToday, 60000);
+
+/* ---- 導覽 ---- */
+for (const box of [$('#side'), $('#bottom')])
+  for (const [p, txt, ic] of NAV){ const b = el('button'); b.dataset.p = p; b.innerHTML = ico(ic) + '<span>' + txt + '</span>'; b.onclick = () => go(p); box.append(b) }
+function go(p){
+  query = ''; $('#q').value = '';
+  if (location.hash === '#' + p || (!location.hash && p === 'home')) route(); else location.hash = '#' + p;
+  window.scrollTo(0, 0);
+}
+$('#logo').onclick = () => go('home');
+$('#btnFavs').onclick = () => go('favorites');
+$('#btnHist').onclick = () => go('history');
+$('#q').oninput = e => {
+  query = e.target.value.trim().toLowerCase();
+  if (viewMode === 'watch') location.hash = '#' + page; else render();
+};
+
+/* ---- 路由：清單頁 / 播放頁（用網址 # 切換，手機返回鍵可回清單） ---- */
+const applyBody = () => { document.body.className = 'v-' + viewMode };
 function route(){
   const m = location.hash.match(/^#v=([\w-]{11})$/);
   viewMode = m ? 'watch' : 'list';
+  if (!m){ const p = location.hash.slice(1); page = VIEWS.includes(p) ? p : 'home' }
   applyBody();
   if (m && (m[1] !== curId || !started)) play(m[1]);
   updateMini(); render();
   if (m) window.scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
-$('#btnBack').onclick = () => { if (pushed) history.back(); else location.hash = '#list' };
+$('#btnBack').onclick = () => { if (pushed) history.back(); else location.hash = '#' + page };
 
 /* ---- YouTube player ---- */
 const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s);
@@ -234,6 +488,8 @@ function play(id){
   curId = id; $('#err').textContent = '';
   const v = byId(id);
   $('#now').textContent = v ? (v.title || v.id) : id;
+  $('#nowMeta').textContent = v ? [v.ch, v.upload_date ? fmtDate(v.upload_date) : (v.start ? fmtWhen(v.start) : '')].filter(Boolean).join(' · ') : '';
+  hist = [id, ...hist.filter(x => x !== id)].slice(0, 50); LS.set('hs_hist', hist);
   loadSubs(id);
   if (!apiReady){ pending = id; render(); return }
   const start = (v && v.status === 'live') ? 0 : prog[id] > 15 ? Math.floor(prog[id] - 3) : 0;
@@ -290,14 +546,15 @@ function updateMini(){
 }
 new IntersectionObserver(([e]) => { outOfView = !e.isIntersecting; updateMini() }, { threshold: 0.15 }).observe($('#stage'));
 $('#btnMini').onclick = () => { manualMini = !manualMini; updateMini() };
-$('#btnAuto').onclick = () => { autoMini = !autoMini; LS.set('hs_auto', autoMini); updateMini(); render() };
+$('#btnAuto').onclick = () => { autoMini = !autoMini; LS.set('hs_auto', autoMini); updateMini(); $('#btnAuto').classList.toggle('on', autoMini) };
+$('#btnFav').onclick = () => { if (curId) toggleFav(curId) };
 $('#mbExpand').onclick = () => {
   if (viewMode === 'list'){ pushed = true; location.hash = '#v=' + curId; return }
   manualMini = false; updateMini(); $('#stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 $('#mbClose').onclick = () => {
   if (viewMode === 'list'){ try { player.stopVideo() } catch {} started = false; updateMini(); render(); return }
-  manualMini = false; autoMini = false; LS.set('hs_auto', false); updateMini(); render();
+  manualMini = false; autoMini = false; LS.set('hs_auto', false); updateMini(); $('#btnAuto').classList.remove('on');
 };
 
 (() => { // 拖曳小視窗
@@ -383,7 +640,7 @@ async function loadSubs(id){
   const body = $('#subBody'); body.textContent = '';
   $('#subs').hidden = false;
   if (!cues.length){
-    body.innerHTML = '<div class="nosub">這支影片還沒有字幕。用 build_subs.py 產生字幕 JSON，再從「匯入清單」匯入。</div>';
+    body.innerHTML = '<div class="nosub">這支影片還沒有字幕。用 build_subs.py 產生字幕 JSON，再從右上角設定圖示「匯入清單」匯入。</div>';
     return;
   }
   const frag = document.createDocumentFragment();
@@ -418,7 +675,7 @@ setInterval(() => {
 }, 300);
 for (const [id, cls] of [['showJa', 'hja'], ['showZh', 'hzh']])
   $('#' + id).onchange = e => $('#subs').classList.toggle(cls, !e.target.checked);
-$('#clear').onclick = () => { LS.set('hs_seen', []); videos = []; watched = {}; prog = {}; ['hs_videos','hs_watched','hs_prog'].forEach(k => LS.set(k, k === 'hs_videos' ? [] : {})); render() };
+$('#clear').onclick = () => { videos = []; watched = {}; prog = {}; favs = []; hist = []; LS.set('hs_videos', []); LS.set('hs_watched', {}); LS.set('hs_prog', {}); LS.set('hs_fav', []); LS.set('hs_hist', []); render() };
 
 /* ---- 直播狀態與歷史清單：讀取排程產生的 live.json / streams.json ---- */
 let liveBusy = false;
@@ -444,56 +701,17 @@ async function loadStreams(){
     videos = [...map.values()]; LS.set('hs_videos', videos); render();
   } catch {}
 }
-const STALE_MS = 12 * 3600 * 1000; // 預約時間已過超過 12 小時的（多半是沒開成的空殼預約）不顯示
-function liveCard(v){
-  const d = document.createElement('div'); d.className = 'card' + (v.id === curId ? ' cur' : '');
-  const th = document.createElement('div'); th.className = 'thumb';
-  const img = document.createElement('img'); img.loading = 'lazy'; img.alt = '';
-  img.src = 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg'; img.onerror = () => { img.style.display = 'none' };
-  const t = document.createElement('span'); t.className = 'tag ' + (v.status === 'live' ? 'live' : 'up');
-  t.textContent = v.status === 'live' ? '● 直播中' : new Date(v.start) < Date.now() ? '預計時間已到' : '預約';
-  th.append(img, t); d.append(th);
-  const info = document.createElement('div'); info.className = 'info';
-  const b = document.createElement('b'); b.textContent = v.title;
-  const m = document.createElement('div'); m.className = 'm';
-  m.textContent = (v.ch ? v.ch + ' · ' : '') + (v.status === 'live' ? '開始於 ' : '預計 ') + fmtWhen(v.start);
-  info.append(b, m); d.append(info);
-  d.onclick = () => { pushed = true; location.hash = '#v=' + v.id };
-  return d;
-}
-function fillLive(el, list, empty){
-  el.textContent = '';
-  if (!list.length){ if (empty){ const d = document.createElement('div'); d.className = 'empty'; d.textContent = empty; el.append(d) } return }
-  list.forEach(v => el.append(liveCard(v)));
-}
-function renderLive(){
-  const L = liveList.filter(v => v.status === 'live').sort((a, b) => new Date(b.start) - new Date(a.start));
-  const U = liveList.filter(v => v.status === 'upcoming' && new Date(v.start) > Date.now() - STALE_MS).sort((a, b) => new Date(a.start) - new Date(b.start));
-  const wait = liveStamp ? null : (liveMsg ? '' : '讀取中…');
-  fillLive($('#liveGrid'), L, wait ?? '目前沒有直播');
-  fillLive($('#upGrid'), U, wait ?? '目前沒有預約的直播');
-  $('#liveMsg').textContent = liveMsg;
-}
+setInterval(() => { if (viewMode === 'list' && !document.hidden && Date.now() - liveStamp > 120000) fetchLive() }, 30000);
 
 /* ---- 其他控制 ---- */
-$('#btnHide').onclick = () => { hideWatched = !hideWatched; LS.set('hs_hide', hideWatched); render() };
-$('#q').oninput = render;
-$('#chSel').onchange = e => { chFilter = e.target.value; LS.set('hs_ch', chFilter); render() };
-$('#sortSel').onchange = e => { order = e.target.value; LS.set('hs_order', order); render() };
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 $('#rate').onchange = () => { try { player && player.setPlaybackRate(+$('#rate').value) } catch {} };
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
-  page = b.dataset.p; LS.set('hs_page', page); applyBody(); syncTabs();
-  if (page === 'now' && Date.now() - liveStamp > 30000) fetchLive();
-});
-const setToday = () => { $('#today').textContent = '今天 ' + new Date().toLocaleDateString('zh-TW', { timeZone: TZ, year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }) };
-setToday(); setInterval(setToday, 60000);
 
 (async () => {
   await IDB.open();
   (await IDB.keys()).forEach(k => hasSubs.add(k));
-  syncTabs(); route(); fetchLive(); loadStreams();
+  route(); fetchLive(); loadStreams();
 })();
 </script>
 </body>
