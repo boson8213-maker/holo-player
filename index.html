@@ -738,19 +738,32 @@ function scrollCue(i, behavior){ const e = cueEls[i], b = $('#subBody'); if (e &
 /* ---- PTT 推文（ptt/<影片ID>.json，由排程腳本產生；依播放時間同步顯示） ---- */
 let pttData = [], pttIdx = -1;
 const mmss = x => fmtDur(Math.max(0, Math.floor(x))) || '0:00';
-async function loadPtt(id){
-  pttData = []; pttIdx = -1; $('#ptt').hidden = true; $('#pttBody').textContent = ''; $('#pttInfo').textContent = '';
+async function fetchPtt(id){
   try {
     const r = await fetch('ptt/' + id + '.json', { cache: 'no-cache' });
-    if (!r.ok) return;
+    if (!r.ok) return null;
     const j = await r.json();
-    if (id !== curId || !j || !Array.isArray(j.p) || !j.p.length) return;
-    pttData = j.p;
-    const info = $('#pttInfo');
-    (j.src || []).filter(u => /^https:\/\/www\.ptt\.cc\//.test(u)).slice(0, 3).forEach((u, i) => { const a = el('a', null, '原串' + (i + 1)); a.href = u; a.target = '_blank'; a.rel = 'noopener'; info.append(a) });
-    $('#ptt').hidden = false; syncPtt(true);
-  } catch {}
+    return j && Array.isArray(j.p) && j.p.length ? j : null;
+  } catch { return null }
 }
+function setPttInfo(j){
+  const info = $('#pttInfo'); info.textContent = '';
+  (j.src || []).filter(u => /^https:\/\/www\.ptt\.cc\//.test(u)).slice(0, 3).forEach((u, i) => { const a = el('a', null, '原串' + (i + 1)); a.href = u; a.target = '_blank'; a.rel = 'noopener'; info.append(a) });
+}
+const isLive = () => (byId(curId) || {}).status === 'live';
+async function loadPtt(id){
+  pttData = []; pttIdx = -1; $('#ptt').hidden = true; $('#pttBody').textContent = ''; $('#pttInfo').textContent = '';
+  const j = await fetchPtt(id);
+  if (!j || id !== curId) return;
+  pttData = j.p; setPttInfo(j); $('#ptt').hidden = false; syncPtt(true);
+}
+setInterval(async () => {   // 直播中：每分鐘重讀一次推文檔，有新的就補上
+  if (!curId || !isLive() || document.hidden) return;
+  const id = curId, j = await fetchPtt(id);
+  if (!j || id !== curId || j.p.length <= pttData.length) return;
+  const first = !pttData.length;
+  pttData = j.p; setPttInfo(j); $('#ptt').hidden = false; syncPtt(first);
+}, 60000);
 function pttRow(i, anim){
   const [sec, g, x, uid, rt] = pttData[i], d = el('div', 'pu' + (anim ? ' new' : ''));
   d.append(el('span', 'tg ' + (g === '推' ? 'p' : g === '噓' ? 'd' : 'n'), g));
@@ -761,12 +774,13 @@ function pttRow(i, anim){
 function syncPtt(force){
   if (!pttData.length || !player || !player.getCurrentTime) return;
   let t; try { t = player.getCurrentTime() } catch { return }
+  const live = isLive();   // 直播中：影片秒數不可靠，直接顯示到目前為止抓到的全部推文
   let lo = 0, hi = pttData.length;
-  while (lo < hi){ const m = (lo + hi) >> 1; if (pttData[m][0] <= t) lo = m + 1; else hi = m }
+  if (live) lo = hi; else while (lo < hi){ const m = (lo + hi) >> 1; if (pttData[m][0] <= t) lo = m + 1; else hi = m }
   if (lo === pttIdx && !force) return;
   const body = $('#pttBody'), frag = document.createDocumentFragment();
   const stick = force || body.scrollHeight - body.scrollTop - body.clientHeight < 40;   // 使用者往上翻舊推文時，不要硬拉回底部
-  if (!force && pttIdx >= 0 && lo > pttIdx && lo - pttIdx <= 3){   // 正常往前播：只補新進來的幾則
+  if (!force && pttIdx >= 0 && lo > pttIdx && (live || lo - pttIdx <= 3)){   // 正常往前播：只補新進來的幾則
     for (let i = pttIdx; i < lo; i++) frag.append(pttRow(i, true));
     body.append(frag);
   } else {   // 跳轉／重新載入：從頭重畫到目前時間點為止的整串
