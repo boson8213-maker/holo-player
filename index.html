@@ -166,11 +166,12 @@ body.v-list #box:not(.mini){display:none}
 #ptt{border:1.5px solid var(--line);border-radius:16px;background:#0e1633;overflow:hidden}
 #pttHead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
 #pttInfo a{color:var(--pu);font-size:12px;margin-left:10px}
-#pttBody{height:230px;overflow-y:auto;padding:6px 0;overscroll-behavior:contain}
-@media (max-width:900px){#pttBody{height:200px}}
+#pttBody{height:320px;overflow-y:auto;padding:6px 0;overscroll-behavior:contain}
+@media (max-width:900px){#pttBody{height:260px}}
 .pu{display:flex;gap:8px;padding:3px 14px;font-size:14px;line-height:1.5}
 .pu .tg{flex:none;width:1.5em;text-align:center;font-weight:700}
 .pu .tg.p{color:#fff}.pu .tg.d{color:#ff6b6b}.pu .tg.n{color:#e6a23c}
+.pu .ui{flex:none;color:var(--pu);font-size:12px;padding-top:2px;max-width:9em;overflow:hidden;text-overflow:ellipsis}
 .pu .tx{flex:1;min-width:0;word-break:break-word}
 .pu small{flex:none;color:var(--mute);font-size:11px;padding-top:3px}
 .pu.new{animation:pin .35s}
@@ -750,21 +751,31 @@ async function loadPtt(id){
     $('#ptt').hidden = false; syncPtt(true);
   } catch {}
 }
+function pttRow(i, anim){
+  const [sec, g, x, uid, rt] = pttData[i], d = el('div', 'pu' + (anim ? ' new' : ''));
+  d.append(el('span', 'tg ' + (g === '推' ? 'p' : g === '噓' ? 'd' : 'n'), g));
+  if (uid) d.append(el('span', 'ui', uid));
+  d.append(el('span', 'tx', x), el('small', null, rt || mmss(sec)));
+  return d;
+}
 function syncPtt(force){
   if (!pttData.length || !player || !player.getCurrentTime) return;
   let t; try { t = player.getCurrentTime() } catch { return }
   let lo = 0, hi = pttData.length;
   while (lo < hi){ const m = (lo + hi) >> 1; if (pttData[m][0] <= t) lo = m + 1; else hi = m }
   if (lo === pttIdx && !force) return;
-  const grow = lo > pttIdx && lo - pttIdx <= 3 && pttIdx >= 0;   // 往前播一兩則：新進來的那幾則加動畫
-  const from = Math.max(0, lo - 30), body = $('#pttBody'); body.textContent = '';
-  if (!lo) body.append(el('div', 'nosub', '這個時間點還沒有推文'));
-  for (let i = from; i < lo; i++){
-    const [sec, g, x] = pttData[i], d = el('div', 'pu' + (grow && i >= pttIdx ? ' new' : ''));
-    d.append(el('span', 'tg ' + (g === '推' ? 'p' : g === '噓' ? 'd' : 'n'), g), el('span', 'tx', x), el('small', null, mmss(sec)));
-    body.append(d);
+  const body = $('#pttBody'), frag = document.createDocumentFragment();
+  const stick = force || body.scrollHeight - body.scrollTop - body.clientHeight < 40;   // 使用者往上翻舊推文時，不要硬拉回底部
+  if (!force && pttIdx >= 0 && lo > pttIdx && lo - pttIdx <= 3){   // 正常往前播：只補新進來的幾則
+    for (let i = pttIdx; i < lo; i++) frag.append(pttRow(i, true));
+    body.append(frag);
+  } else {   // 跳轉／重新載入：從頭重畫到目前時間點為止的整串
+    body.textContent = '';
+    if (!lo) body.append(el('div', 'nosub', '這個時間點還沒有推文'));
+    for (let i = 0; i < lo; i++) frag.append(pttRow(i, false));
+    body.append(frag);
   }
-  pttIdx = lo; body.scrollTop = body.scrollHeight;
+  pttIdx = lo; if (stick) body.scrollTop = body.scrollHeight;
 }
 setInterval(() => syncPtt(false), 500);
 
