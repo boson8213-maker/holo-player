@@ -7,7 +7,7 @@ streams.json 每支影片可有：
   summary  內容摘要，新影片會先留空字串，之後手動（或請人）填；腳本不會覆蓋已存在的內容。
   music    true＝音樂（歌枠／翻唱／MV 等）。新影片依「YouTube 分類是音樂」或標題關鍵字自動判斷；手動改成 true/false 會被保留。
 members.json 是頻道名稱與頭像網址（完整更新時產生），網頁用來顯示頻道頭像。
-ptt/<影片ID>.json 是該場直播同時段的 PTT 推文（只在完整更新時抓，一次最多 3 天份）。
+ptt/<影片ID>.json 是該場直播同時段的 PTT 推文，含帳號 ID 與實際時間（只在完整更新時抓，一次最多 3 天份）。
 news.json 由腳本自動新增（預約、開播、結束存檔、新投稿），最新的在最前面，最多保留 NEWS_MAX 則；手動加的項目也會保留。
 """
 import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -26,6 +26,7 @@ NEWS_MAX = 50
 PTT_BOARD = "C_Chat"
 PTT_TITLE = re.compile(r"Hololive.*直播單.*\((\d{7})\)")   # 例：[討論] [Vtub] Hololive 晚間直播單 (1151221)
 PTT_MAX_DAYS = 3        # 每次完整更新最多抓幾天份的串，歷史資料分批慢慢補，不一次打太多請求
+PTT_VER = 2           # 推文檔格式版本；變動時會把已處理的影片重抓一遍（每輪仍受 PTT_MAX_DAYS 限制）
 PTT_UA = "Mozilla/5.0 (compatible; holo-stream-hub; personal use)"
 jdump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 # 與網頁 index.html 裡的 MUSIC_RE 保持一致
@@ -166,10 +167,11 @@ def ptt_get(url):
 
 
 def ptt_pushes(page, day):
-    """解析文章頁的推文 -> [(時間, 推/噓/→, 內文)]。不保留帳號與 IP。"""
+    """解析文章頁的推文 -> [(時間, 推/噓/→, 內文, 帳號 ID)]。不保留 IP。"""
     out = []
     for blk in re.findall(r'<div class="push">(.*?)</div>', page, re.S):
         tag = re.search(r'push-tag">([^<]*)<', blk)
+        uid = re.search(r'push-userid">([^<]*)<', blk)
         con = re.search(r'push-content">(.*?)</span>', blk, re.S)
         dt = re.search(r'push-ipdatetime">[^<]*?(\d\d)/(\d\d)\s+(\d\d):(\d\d)', blk)
         if not (tag and con and dt):
@@ -182,7 +184,7 @@ def ptt_pushes(page, day):
             t = datetime(day.year + (1 if mo < day.month else 0), mo, dd, hh, mi, tzinfo=TZ)
         except ValueError:
             continue
-        out.append((t, tag[1].strip() or "→", text[:200]))
+        out.append((t, tag[1].strip() or "→", text[:200], unescape(uid[1]).strip() if uid else ""))
     return out
 
 
@@ -205,7 +207,10 @@ def ptt_threads(day, cache):
 
 
 def update_ptt(m, state, now):
-    """為已結束超過 3 小時的存檔，產生 ptt/<影片ID>.json：{"src":[串網址], "p":[[影片秒數, 推噓箭頭, 內文], ...]}"""
+    """為已結束超過 3 小時的存檔，產生 ptt/<影片ID>.json：{"src":[串網址], "p":[[影片秒數, 推噓箭頭, 內文, 帳號ID, "月/日 時:分"], ...]}"""
+    if state.get("ptt_ver") != PTT_VER:   # 格式更新：已處理清單作廢，重新慢慢補
+        state["ptt"] = {}
+        state["ptt_ver"] = PTT_VER
     done = state.setdefault("ptt", {})
     todo = sorted((x for x in m.values() if x.get("start") and x["id"] not in done
                    and parse_t(x["start"]) + timedelta(seconds=x.get("duration_sec", 0)) < now - timedelta(hours=3)),
@@ -222,7 +227,7 @@ def update_ptt(m, state, now):
         try:
             for day in days:
                 for url, pushes in ptt_threads(day, cache):
-                    got = [(max(0, int((t - start).total_seconds())), g, s) for t, g, s in pushes
+                    got = [(max(0, int((t - start).total_seconds())), g, s, u, t.strftime("%m/%d %H:%M")) for t, g, s, u in pushes
                            if -60 <= (t - start).total_seconds() <= span + 300]
                     if got:
                         picked += got
