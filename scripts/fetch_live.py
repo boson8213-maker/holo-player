@@ -7,7 +7,7 @@ streams.json 每支影片可有：
   summary  內容摘要，新影片會先留空字串，之後手動（或請人）填；腳本不會覆蓋已存在的內容。
   music    true＝音樂（歌枠／翻唱／MV 等）。新影片依「YouTube 分類是音樂」或標題關鍵字自動判斷；手動改成 true/false 會被保留。
 members.json 是頻道名稱與頭像網址（完整更新時產生），網頁用來顯示頻道頭像。
-ptt/<影片ID>.json 是該場直播對應的那一串（依開台日期與日間/晚間）的 PTT 推文，含帳號 ID 與實際時間。直播中每次執行都更新；結束存檔則只在完整更新時補最終版（一次最多 3 天份）。
+ptt/<影片ID>.json 是該場直播對應的那一串（依開台日期與日間/晚間）的 PTT 推文，含帳號 ID 與實際時間。直播中與 24 小時內即將開始的場次每次執行都更新；結束存檔則只在完整更新時補最終版（一次最多 3 天份）。
 news.json 由腳本自動新增（預約、開播、結束存檔、新投稿），最新的在最前面，最多保留 NEWS_MAX 則；手動加的項目也會保留。
 """
 import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -219,6 +219,12 @@ def ptt_cands(start):
     return [(d - timedelta(days=1), "晚間"), (d, "晚間")]   # 凌晨開台：通常算前一天的晚間串
 
 
+def ptt_latest(now):
+    """即將開始的場次，對應的串還沒開時的備案：最新的一串（今天晚間→今天日間→昨天晚間→昨天日間，第一個存在的）。"""
+    d = now.astimezone(TZ).date()
+    return [(x, k) for x in (d, d - timedelta(days=1)) for k in ("晚間", "日間")]
+
+
 def ptt_collect(start, limit_sec, cands, cache):
     """只取與這場直播對應的那一串（標題日期＋日間/晚間；標題沒寫日間/晚間的串兩邊都算）。
     開台前的推文全留，到 limit_sec 秒為止 -> ([[秒數, 推噓, 內文, ID, 時間], ...], 串網址清單)"""
@@ -239,7 +245,8 @@ def ptt_collect(start, limit_sec, cands, cache):
 
 
 def update_ptt_live(live, now):
-    """直播中的場次：每次執行都重抓一次，覆蓋 ptt/<影片ID>.json（結束後由 update_ptt 補上最終版）。"""
+    """直播中與即將開始的場次：每次執行都重抓一次，覆蓋 ptt/<影片ID>.json（結束後由 update_ptt 補上最終版）。
+    即將開始的場次：limit_sec 為負數＝只收「現在 +5 分鐘」以前的推文，開台前的推文秒數都記為 0。"""
     if not live:
         return
     os.makedirs(P("ptt"), exist_ok=True)
@@ -247,13 +254,16 @@ def update_ptt_live(live, now):
     for v in live:
         start = parse_t(v["start"])
         try:
-            out, src = ptt_collect(start, (now - start).total_seconds() + 300, ptt_cands(start), cache)
+            lim = (now - start).total_seconds() + 300
+            out, src = ptt_collect(start, lim, ptt_cands(start), cache)
+            if not out and v.get("status") == "upcoming":   # 這場對應的串還沒開：先顯示最新的一串，之後對應的串開了會自動換過去
+                out, src = ptt_collect(start, lim, ptt_latest(now), cache)
         except Exception as e:
             print("PTT（直播中）暫停：", type(e).__name__, e, file=sys.stderr)
             return
         if out:
             write(f"ptt/{v['id']}.json", jdump({"src": src, "p": out}) + "\n")
-    print(f"PTT（直播中）：更新 {len(live)} 場")
+    print(f"PTT（直播中／即將開始）：檢查 {len(live)} 場")
 
 
 def update_ptt(m, state, now):
@@ -396,8 +406,9 @@ def main():
     if members:
         write("members.json", json.dumps(members, ensure_ascii=False, indent=1) + "\n")
 
-    try:                                 # 直播中：不分完整／輕量模式，每次都更新推文
-        update_ptt_live(live, now)
+    try:                                 # 直播中＋24 小時內即將開始：不分完整／輕量模式，每次都更新推文（串還沒開就什麼都不寫）
+        soon = [v for v in upcoming if parse_t(v["start"]) - now < timedelta(hours=24)]
+        update_ptt_live(live + soon, now)
     except Exception as e:
         print("PTT（直播中）略過：", type(e).__name__, e, file=sys.stderr)
     if full:
