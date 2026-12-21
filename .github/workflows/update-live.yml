@@ -24,6 +24,7 @@ jobs:
           git add live.json streams.json state.json
           [ -f news.json ] && git add news.json
           [ -f members.json ] && git add members.json
+          [ -d ptt ] && git add ptt
           git diff --cached --quiet && exit 0
           git commit -m "update live data"
           git push
