@@ -120,6 +120,8 @@ main{padding:92px 22px 40px 116px;max-width:1500px;margin:0 auto}
 .who{display:flex;align-items:center;gap:8px;padding:4px 44px 4px 12px;color:#c9d2f7;font-size:14px}
 .who .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .when{padding:0 44px 12px 12px;color:var(--mute);font-size:12px}
+.av,.orb{position:relative;overflow:hidden}
+.av img,.orb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));border:2px solid #ffffff55}
 .vf{width:17px;height:17px;flex:none}
 .fav{position:absolute;right:6px;bottom:6px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:19px;color:var(--mute)}
@@ -276,7 +278,7 @@ const NAV = [['home', '首頁', 'home'], ['members', '成員', 'users'], ['recen
 /* 音樂：標題含這些字就算（也可在 streams.json 的影片加 "music": true 強制算，或 false 強制排除） */
 const MUSIC_RE = /歌|ライブ|MV|cover|original|オリジナル|カラオケ|karaoke|music|弾き語り|sing/i;
 const isMusic = v => v.music === true || (v.music !== false && MUSIC_RE.test(v.title || ''));
-let liveList = [], liveStamp = 0, liveMsg = '', newsList = [];
+let liveList = [], liveStamp = 0, liveMsg = '', newsList = [], avatars = {};
 let curId = null, player = null, apiReady = false, pending = null, manualMini = false, outOfView = false, started = false;
 
 const fmtWhen = iso => new Date(iso).toLocaleString('zh-TW', { timeZone: TZ, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -292,6 +294,12 @@ const STALE_MS = 12 * 3600 * 1000; // 預約時間已過超過 12 小時的（�
 /* 頻道頭像：用名字算顏色，第一個字當圖示 */
 const initial = ch => [...(ch || '?')][0];
 const avStyle = ch => { let h = 0; for (const c of (ch || '?')) h = (h * 31 + c.codePointAt(0)) % 360; return `--a:hsl(${h} 80% 68%);--b:hsl(${(h + 50) % 360} 75% 52%)` };
+/* 有頭像網址（members.json）就蓋在首字圖示上；載入失敗會自動退回首字 */
+function avatarize(node, ch){
+  const u = avatars[ch]; if (!u) return node;
+  const i = el('img'); i.alt = ''; i.referrerPolicy = 'no-referrer'; i.src = u; i.onerror = () => i.remove();
+  node.append(i); return node;
+}
 const VERIFIED = '<svg class="vf" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#2f7bff"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const cd = sec => {
@@ -347,7 +355,7 @@ function mkCard(v, kind){
     const pg = el('div', 'pg'), i = el('i'); i.style.width = Math.min(100, prog[v.id] / v.duration_sec * 100) + '%'; pg.append(i); d.append(pg);
   }
   d.append(el('h3', null, (kind === 'arch' && watched[v.id] ? '✓ ' : '') + (v.title || v.id)));
-  const w = el('div', 'who'), av = el('span', 'av', initial(v.ch)); av.style.cssText = avStyle(v.ch);
+  const w = el('div', 'who'), av = el('span', 'av', initial(v.ch)); av.style.cssText = avStyle(v.ch); avatarize(av, v.ch);
   w.append(av, el('span', 'name', v.ch || '—'));
   if (v.ch) w.insertAdjacentHTML('beforeend', VERIFIED);
   d.append(w);
@@ -436,7 +444,7 @@ function render(){
     const b = el('div', 'banner');
     b.innerHTML = '<h2>holo Stream Hub<small id="today"></small></h2>';
     const orbs = el('div', 'orbs');
-    members().slice(0, 12).forEach(([ch]) => { const o = el('span', 'orb', initial(ch)); o.style.cssText = avStyle(ch); orbs.append(o) });
+    members().slice(0, 12).forEach(([ch]) => { const o = el('span', 'orb', initial(ch)); o.style.cssText = avStyle(ch); avatarize(o, ch); orbs.append(o) });
     b.append(orbs); root.append(b);
     root.append(sec('live', 'radio', '正在直播', lives(), () => 'live', wait ?? '目前沒有直播'));
     root.append(sec('soon', 'clock', '即將開始', upcoming(), () => 'up', wait ?? '目前沒有預約的直播'));
@@ -450,7 +458,7 @@ function render(){
       const g = el('div', 'grid');
       for (const [ch, o] of ms){
         const c = el('article', 'card mem'); c.tabIndex = 0;
-        const av = el('span', 'av', initial(ch)); av.style.cssText = avStyle(ch);
+        const av = el('span', 'av', initial(ch)); av.style.cssText = avStyle(ch); avatarize(av, ch);
         const nm = el('b', null, ch); nm.insertAdjacentHTML('beforeend', VERIFIED);
         c.append(av, nm, el('small', null, o.n + ' 支存檔'));
         if (o.live) c.append(el('small', 'live', '● 直播中'));
@@ -778,6 +786,14 @@ async function loadStreams(){
     videos = [...map.values()]; LS.set('hs_videos', videos); render();
   } catch {}
 }
+async function loadMembers(){
+  try {
+    const r = await fetch('members.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (Array.isArray(j)){ for (const m of j) if (m && m.name && m.avatar) avatars[m.name] = m.avatar; render() }
+  } catch {}
+}
 async function loadNews(){
   try {
     const r = await fetch('news.json', { cache: 'no-cache' });
@@ -796,7 +812,7 @@ $('#rate').onchange = () => { try { player && player.setPlaybackRate(+$('#rate')
 (async () => {
   await IDB.open();
   (await IDB.keys()).forEach(k => hasSubs.add(k));
-  route(); fetchLive(); loadStreams(); loadNews();
+  route(); fetchLive(); loadStreams(); loadNews(); loadMembers();
 })();
 </script>
 </body>
