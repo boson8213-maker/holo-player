@@ -170,10 +170,13 @@ body.v-list #box:not(.mini){display:none}
 #pttInfo a,#ytInfo a{color:var(--pu);font-size:12px;margin-left:10px}
 .ctab{padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px;margin-right:6px}
 .ctab.on{border-color:var(--acc);color:var(--acc)}
-#pttBody{height:320px;overflow-y:auto;padding:6px 0;overscroll-behavior:contain}
+#pttBody,#memBody{height:320px;overflow-y:auto;padding:6px 0;overscroll-behavior:contain}
 #ytChat{display:block;width:100%;height:320px;border:0;background:#0e1633}
-#ytChat[hidden],#pttBody[hidden]{display:none}
-@media (max-width:900px){#pttBody,#ytChat{height:260px}}
+#ytChat[hidden],#pttBody[hidden],#memBody[hidden],.ctab[hidden]{display:none}
+.mr{cursor:pointer}.mr:hover{background:#1a2650}
+.mr small{min-width:4em}
+.mr.own .ui,.mr.own .tx{color:#ffd36b}
+@media (max-width:900px){#pttBody,#memBody,#ytChat{height:260px}}
 .pu{display:flex;gap:8px;padding:3px 14px;font-size:14px;line-height:1.5}
 .pu .tg{flex:none;width:1.5em;text-align:center;font-weight:700}
 .pu .tg.p{color:#fff}.pu .tg.d{color:#ff6b6b}.pu .tg.n{color:#e6a23c}
@@ -197,7 +200,7 @@ body.v-list #ptt{display:none!important}
 }
 @media (max-width:719px) and (orientation:portrait){   /* 推文面板高度＝螢幕高度 扣掉 頂欄、影片、字幕區、底部導覽列 */
   body.v-watch main{padding-top:118px}
-  #pttBody,#ytChat{height:200px;height:clamp(110px,calc(100dvh - 368px - (100vw - 28px)*9/16),360px)}
+  #pttBody,#memBody,#ytChat{height:200px;height:clamp(110px,calc(100dvh - 368px - (100vw - 28px)*9/16),360px)}
 }
 #btnTr{margin-left:10px;padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px}
 #btnTr.on{border-color:var(--acc);color:var(--acc)}
@@ -242,7 +245,7 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
   body.v-watch.theater .wl{grid-template-columns:minmax(0,1fr) 360px}
   body.v-watch.theater #stage{width:min(100%,calc((100vh - 64px)*16/9));margin:0 auto}
   body.v-watch.theater .rc{position:sticky;top:48px}
-  body.v-watch.theater #pttBody,body.v-watch.theater #ytChat{height:calc(100vh - 120px)}
+  body.v-watch.theater #pttBody,body.v-watch.theater #memBody,body.v-watch.theater #ytChat{height:calc(100vh - 120px)}
 }
 </style>
 </head>
@@ -310,7 +313,8 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
     </div>
     <div class="rc">
     <section id="ptt" hidden>
-      <div id="pttHead"><span><b id="pttTitle">PTT 推文</b><span id="cTabs" hidden><button class="ctab" data-c="yt">YT 聊天室</button><button class="ctab" data-c="ptt">PTT</button></span></span><span><span id="pttInfo"></span><span id="ytInfo" hidden></span></span></div>
+      <div id="pttHead"><span><b id="pttTitle">PTT 推文</b><span id="cTabs" hidden><button class="ctab" data-c="yt">YT 聊天室</button><button class="ctab" data-c="mem">成員留言</button><button class="ctab" data-c="ptt">PTT</button></span></span><span><span id="pttInfo"></span><span id="ytInfo" hidden></span></span></div>
+      <div id="memBody" hidden></div>
       <div id="pttBody"></div>
       <iframe id="ytChat" title="YouTube 聊天室" hidden></iframe>
     </section>
@@ -677,7 +681,7 @@ function play(id){
   $('#now').textContent = v ? (v.title || v.id) : id;
   $('#nowMeta').textContent = v ? [v.ch, v.upload_date ? fmtDate(v.upload_date) : (v.start ? fmtWhen(v.start) : ''), v.partners && v.partners.length ? '聯動：' + v.partners.join('、') : ''].filter(Boolean).join(' · ') : '';
   hist = [id, ...hist.filter(x => x !== id)].slice(0, 50); LS.set('hs_hist', hist);
-  loadSubs(id); loadPtt(id);
+  loadSubs(id); loadPtt(id); loadMem(id);
   if (!apiReady){ pending = id; render(); return }
   const start = (v && v.status === 'live') ? 0 : prog[id] > 15 ? Math.floor(prog[id] - 3) : 0;
   started = true;
@@ -839,16 +843,53 @@ setInterval(async () => {   // 直播中：每分鐘重讀一次推文檔，有�
   const first = !pttData.length;
   pttData = j.p; setPttInfo(j); layoutChat(); syncPtt(first);
 }, 60000);
-/* ---- 聊天室：直播中／即將開始的影片，可在「YouTube 聊天室」與「PTT 推文」之間切換；存檔只顯示 PTT ---- */
+/* ---- 成員留言（chat/<影片ID>.json，[秒數, 名稱, 內文, 是否頻道主]；依播放時間同步，點一下跳到該時間） ---- */
+let memData = [], memIdx = -1;
+async function loadMem(id){
+  memData = []; memIdx = -1; $('#memBody').textContent = ''; layoutChat();
+  try {
+    const r = await fetch('chat/' + id + '.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (id !== curId || !Array.isArray(j)) return;
+    memData = j; layoutChat(); syncMem(true);
+  } catch {}
+}
+function memRow([sec, name, text, own]){
+  const d = el('div', 'pu mr' + (own ? ' own' : ''));
+  d.append(el('small', null, sec < 0 ? '開播前' : mmss(sec)), el('span', 'ui', name.replace(/^@/, '')), el('span', 'tx', text));
+  d.onclick = () => player && player.seekTo && player.seekTo(Math.max(0, sec), true);
+  return d;
+}
+function syncMem(force){
+  if (!memData.length) return;
+  let t = 0; try { t = player.getCurrentTime() || 0 } catch {}
+  let n = 0; while (n < memData.length && memData[n][0] <= t) n++;
+  if (n === memIdx && !force) return;
+  const body = $('#memBody'), stick = force || body.scrollHeight - body.scrollTop - body.clientHeight < 40;
+  body.textContent = '';
+  if (!n) body.append(el('div', 'nosub', '這個時間點還沒有成員留言'));
+  for (let i = 0; i < n; i++) body.append(memRow(memData[i]));
+  memIdx = n; if (stick) body.scrollTop = body.scrollHeight;
+}
+setInterval(() => syncMem(false), 500);
+
+/* ---- 聊天室分頁：直播中／即將開始是「YouTube 聊天室｜PTT」，存檔是「成員留言｜PTT」 ---- */
 let chatTab = LS.get('hs_chat', 'yt'), ytChatFor = '';
 function layoutChat(){
   const v = curId && viewMode === 'watch' ? liveList.find(x => x.id === curId) : null;   // 只有 live.json 的項目有 status
-  const ok = !!v && (v.status === 'live' || v.status === 'upcoming'), hasP = pttData.length > 0;
-  const useYt = ok && chatTab === 'yt';
-  $('#ptt').hidden = !(ok || hasP);
-  $('#cTabs').hidden = !ok; $('#pttTitle').hidden = ok;
-  document.querySelectorAll('.ctab').forEach(b => b.classList.toggle('on', b.dataset.c === (useYt ? 'yt' : 'ptt')));
-  $('#pttBody').hidden = useYt; $('#pttInfo').hidden = useYt;
+  const ok = !!v && (v.status === 'live' || v.status === 'upcoming'), hasP = pttData.length > 0, hasM = !ok && memData.length > 0;
+  const tab = ok ? (chatTab === 'ptt' ? 'ptt' : 'yt') : hasM && (chatTab !== 'ptt' || !hasP) ? 'mem' : 'ptt';
+  const useYt = tab === 'yt';
+  $('#ptt').hidden = !(ok || hasP || hasM);
+  $('#cTabs').hidden = !(ok || hasM); $('#pttTitle').hidden = ok || hasM;
+  document.querySelectorAll('.ctab').forEach(b => {
+    const c = b.dataset.c;
+    b.hidden = c === 'yt' ? !ok : c === 'mem' ? !hasM : !(ok || hasP);
+    b.classList.toggle('on', c === tab);
+  });
+  $('#memBody').hidden = tab !== 'mem';
+  $('#pttBody').hidden = tab !== 'ptt'; $('#pttInfo').hidden = tab !== 'ptt';
   const yc = $('#ytChat'), yi = $('#ytInfo');
   yc.hidden = !useYt; yi.hidden = !useYt;
   if (useYt){
