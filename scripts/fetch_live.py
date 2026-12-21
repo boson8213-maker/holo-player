@@ -483,4 +483,31 @@ def main():
         news = []
     if events and not fresh:
         have = {(n.get("type"), n.get("id")) for n in news if isinstance(n, dict)}
-        add = [news_item(k, v, ch, now)
+        add = [news_item(k, v, ch, now) for k, v, ch in events if (k, v["id"]) not in have]
+        if add:
+            order = {"ended": 0, "live": 1, "upcoming": 2, "upload": 3}   # 同一輪裡：結束 > 開播 > 預約
+            add.sort(key=lambda n: order[n["type"]])
+            news = (add + news)[:NEWS_MAX]
+            write("news.json", json.dumps(news, ensure_ascii=False, indent=1) + "\n")
+
+    if members:
+        write("members.json", json.dumps(members, ensure_ascii=False, indent=1) + "\n")
+
+    try:                                 # 直播中＋24 小時內即將開始：不分完整／輕量模式，每次都更新推文（串還沒開就什麼都不寫）
+        soon = [v for v in upcoming if parse_t(v["start"]) - now < timedelta(hours=24)]
+        update_ptt_live(live + soon, now)
+    except Exception as e:
+        print("PTT（直播中）略過：", type(e).__name__, e, file=sys.stderr)
+    if full:
+        try:
+            update_ptt(m, state, now)
+        except Exception as e:           # PTT 失敗不該讓整個更新失敗
+            print("PTT 略過：", type(e).__name__, e, file=sys.stderr)
+
+    state["seen"] = sorted(seen)
+    write("state.json", dump(state) + "\n")
+    print(f"查詢 {len(ids)} 支；直播中 {len(live)}、預約 {len(upcoming)}、歷史 {len(hist)}、新聞 +{len(events) if not fresh else 0}")
+
+
+if __name__ == "__main__":
+    main()
