@@ -7,7 +7,7 @@ streams.json 每支影片可有：
   summary  內容摘要，新影片會先留空字串，之後手動（或請人）填；腳本不會覆蓋已存在的內容。
   music    true＝音樂（歌枠／翻唱／MV 等）。新影片依「YouTube 分類是音樂」或標題關鍵字自動判斷；手動改成 true/false 會被保留。
 members.json 是頻道名稱與頭像網址（完整更新時產生），網頁用來顯示頻道頭像。
-ptt/<影片ID>.json 是該場直播同時段的 PTT 推文，含帳號 ID 與實際時間。直播中每次執行都更新；結束存檔則只在完整更新時補最終版（一次最多 3 天份）。
+ptt/<影片ID>.json 是該場直播對應的那一串（依開台日期與日間/晚間）的 PTT 推文，含帳號 ID 與實際時間。直播中每次執行都更新；結束存檔則只在完整更新時補最終版（一次最多 3 天份）。
 news.json 由腳本自動新增（預約、開播、結束存檔、新投稿），最新的在最前面，最多保留 NEWS_MAX 則；手動加的項目也會保留。
 """
 import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -25,8 +25,9 @@ NEWS_MAX = 50
 # PTT 推文：C_Chat 每天的「Hololive 日間／晚間直播單 (民國日期)」串，只留與該影片同一段時間的推文
 PTT_BOARD = "C_Chat"
 PTT_TITLE = re.compile(r"Hololive.*直播單.*\((\d{7})\)")   # 例：[討論] [Vtub] Hololive 晚間直播單 (1151221)
+PTT_DAY_FROM, PTT_NIGHT_FROM = 5, 18   # 開台時間 05:00–17:59 歸日間串，18:00 起歸晚間串；00:00–04:59 先找前一天的晚間串
 PTT_MAX_DAYS = 3        # 每次完整更新最多抓幾天份的串，歷史資料分批慢慢補，不一次打太多請求
-PTT_VER = 3           # 推文檔格式版本；變動時會把已處理的影片重抓一遍（每輪仍受 PTT_MAX_DAYS 限制）
+PTT_VER = 4           # 推文檔格式版本；變動時會把已處理的影片重抓一遍（每輪仍受 PTT_MAX_DAYS 限制）
 PTT_UA = "Mozilla/5.0 (compatible; holo-stream-hub; personal use)"
 jdump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 # 與網頁 index.html 裡的 MUSIC_RE 保持一致
@@ -189,7 +190,7 @@ def ptt_pushes(page, day):
 
 
 def ptt_threads(day, cache):
-    """某一天的直播單串（日間、晚間）-> [(網址, 推文清單)]；同一輪內同一天只抓一次。"""
+    """某一天的直播單串（日間、晚間）-> [(網址, 推文清單, "日間"/"晚間"/None)]；同一輪內同一天只抓一次。"""
     if day in cache:
         return cache[day]
     key = f"{day.year - 1911}{day.month:02d}{day.day:02d}"
@@ -201,21 +202,38 @@ def ptt_threads(day, cache):
         t = PTT_TITLE.search(unescape(title))
         if t and t[1] == key:
             url = "https://www.ptt.cc" + href
-            out.append((url, ptt_pushes(ptt_get(url), day)))
+            k = re.search(r"日間|晚間", unescape(title))
+            out.append((url, ptt_pushes(ptt_get(url), day), k[0] if k else None))
     cache[day] = out
     return out
 
 
-def ptt_collect(start, limit_sec, days, cache):
-    """蒐集 start 之後 limit_sec 秒內（含開台前）的推文 -> (排序後的 [秒數(可為負), 推噓, 內文, ID, 時間], 串網址清單)"""
+def ptt_cands(start):
+    """這場直播該對應哪一串 -> [(串日期, 日間/晚間)]，依優先順序；只會用第一個真的存在的。"""
+    l = start.astimezone(TZ)
+    d, h = l.date(), l.hour
+    if PTT_DAY_FROM <= h < PTT_NIGHT_FROM:
+        return [(d, "日間")]
+    if h >= PTT_NIGHT_FROM:
+        return [(d, "晚間")]
+    return [(d - timedelta(days=1), "晚間"), (d, "晚間")]   # 凌晨開台：通常算前一天的晚間串
+
+
+def ptt_collect(start, limit_sec, cands, cache):
+    """只取與這場直播對應的那一串（標題日期＋日間/晚間；標題沒寫日間/晚間的串兩邊都算）。
+    開台前的推文全留，到 limit_sec 秒為止 -> ([[秒數, 推噓, 內文, ID, 時間], ...], 串網址清單)"""
+    th = []
+    for day, kind in cands:
+        th = [(u, p) for u, p, k in ptt_threads(day, cache) if k in (kind, None)]
+        if th:
+            break
     picked, src = [], []
-    for day in days:
-        for url, pushes in ptt_threads(day, cache):
-            got = [(int((t - start).total_seconds()), g, s, u, t.strftime("%m/%d %H:%M")) for t, g, s, u in pushes
-                   if (t - start).total_seconds() <= limit_sec]
-            if got:
-                picked += got
-                src.append(url)
+    for url, pushes in th:
+        got = [(int((t - start).total_seconds()), g, s, u, t.strftime("%m/%d %H:%M")) for t, g, s, u in pushes
+               if (t - start).total_seconds() <= limit_sec]
+        if got:
+            picked += got
+            src.append(url)
     picked.sort(key=lambda p: p[0])   # 先用真實時間排序，開台前的推文順序才不會亂
     return [[max(0, p[0]), *p[1:]] for p in picked], src   # 開台前的推文秒數記為 0
 
@@ -228,9 +246,8 @@ def update_ptt_live(live, now):
     cache = {}
     for v in live:
         start = parse_t(v["start"])
-        days = sorted({start.astimezone(TZ).date(), now.date()})
         try:
-            out, src = ptt_collect(start, (now - start).total_seconds() + 300, days, cache)
+            out, src = ptt_collect(start, (now - start).total_seconds() + 300, ptt_cands(start), cache)
         except Exception as e:
             print("PTT（直播中）暫停：", type(e).__name__, e, file=sys.stderr)
             return
@@ -253,11 +270,11 @@ def update_ptt(m, state, now):
     for x in todo:
         start = parse_t(x["start"])
         span = x.get("duration_sec", 0)
-        days = sorted({start.astimezone(TZ).date(), (start + timedelta(seconds=span)).astimezone(TZ).date()})
-        if len(set(cache) | set(days)) > PTT_MAX_DAYS:
+        cands = ptt_cands(start)
+        if len(set(cache) | {d for d, _ in cands}) > PTT_MAX_DAYS:
             continue                    # 這輪額度用完，留給下一輪
         try:
-            picked, src = ptt_collect(start, span + 300, days, cache)   # 開台前全留、到結束後 5 分鐘為止
+            picked, src = ptt_collect(start, span + 300, cands, cache)   # 開台前全留、到結束後 5 分鐘為止
         except Exception as e:
             print("PTT 暫停：", type(e).__name__, e, file=sys.stderr)
             break
