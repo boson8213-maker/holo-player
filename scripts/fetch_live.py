@@ -362,16 +362,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-        news = (add + news)[:NEWS_MAX]
-            write("news.json", json.dumps(news, ensure_ascii=False, indent=1) + "\n")
-
-    if members:
-        write("members.json", json.dumps(members, ensure_ascii=False, indent=1) + "\n")
-
-    state["seen"] = sorted(seen)
-    write("state.json", dump(state) + "\n")
-    print(f"查詢 {len(ids)} 支；直播中 {len(live)}、預約 {len(upcoming)}、歷史 {len(hist)}、新聞 +{len(events) if not fresh else 0}")
-
-
-if __name__ == "__main__":
-    main()
