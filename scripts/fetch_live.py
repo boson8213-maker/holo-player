@@ -7,9 +7,11 @@ streams.json 每支影片可有：
   summary  內容摘要，新影片會先留空字串，之後手動（或請人）填；腳本不會覆蓋已存在的內容。
   music    true＝音樂（歌枠／翻唱／MV 等）。新影片依「YouTube 分類是音樂」或標題關鍵字自動判斷；手動改成 true/false 會被保留。
 members.json 是頻道名稱與頭像網址（完整更新時產生），網頁用來顯示頻道頭像。
+ptt/<影片ID>.json 是該場直播同時段的 PTT 推文（只在完整更新時抓，一次最多 3 天份）。
 news.json 由腳本自動新增（預約、開播、結束存檔、新投稿），最新的在最前面，最多保留 NEWS_MAX 則；手動加的項目也會保留。
 """
-import json, os, re, sys, urllib.error, urllib.parse, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+from html import unescape
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -20,6 +22,12 @@ API = "https://www.googleapis.com/youtube/v3/"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = lambda n: os.path.join(ROOT, n)
 NEWS_MAX = 50
+# PTT 推文：C_Chat 每天的「Hololive 日間／晚間直播單 (民國日期)」串，只留與該影片同一段時間的推文
+PTT_BOARD = "C_Chat"
+PTT_TITLE = re.compile(r"Hololive.*直播單.*\((\d{7})\)")   # 例：[討論] [Vtub] Hololive 晚間直播單 (1151221)
+PTT_MAX_DAYS = 3        # 每次完整更新最多抓幾天份的串，歷史資料分批慢慢補，不一次打太多請求
+PTT_UA = "Mozilla/5.0 (compatible; holo-stream-hub; personal use)"
+jdump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 # 與網頁 index.html 裡的 MUSIC_RE 保持一致
 MUSIC_RE = re.compile(r"歌|ライブ|MV|cover|original|オリジナル|カラオケ|karaoke|music|弾き語り|sing", re.I)
 
@@ -150,6 +158,86 @@ def due(pend, now):
     return False
 
 
+def ptt_get(url):
+    time.sleep(1.2)   # 放慢，對站方客氣一點
+    req = urllib.request.Request(url, headers={"User-Agent": PTT_UA, "Cookie": "over18=1"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def ptt_pushes(page, day):
+    """解析文章頁的推文 -> [(時間, 推/噓/→, 內文)]。不保留帳號與 IP。"""
+    out = []
+    for blk in re.findall(r'<div class="push">(.*?)</div>', page, re.S):
+        tag = re.search(r'push-tag">([^<]*)<', blk)
+        con = re.search(r'push-content">(.*?)</span>', blk, re.S)
+        dt = re.search(r'push-ipdatetime">[^<]*?(\d\d)/(\d\d)\s+(\d\d):(\d\d)', blk)
+        if not (tag and con and dt):
+            continue
+        text = unescape(re.sub(r"<[^>]+>", "", con[1])).lstrip(":").strip()
+        if not text:
+            continue
+        mo, dd, hh, mi = map(int, dt.groups())
+        try:   # 推文只有月/日，年份跟著串的日期走（跨年的 1 月推文算隔年）
+            t = datetime(day.year + (1 if mo < day.month else 0), mo, dd, hh, mi, tzinfo=TZ)
+        except ValueError:
+            continue
+        out.append((t, tag[1].strip() or "→", text[:200]))
+    return out
+
+
+def ptt_threads(day, cache):
+    """某一天的直播單串（日間、晚間）-> [(網址, 推文清單)]；同一輪內同一天只抓一次。"""
+    if day in cache:
+        return cache[day]
+    key = f"{day.year - 1911}{day.month:02d}{day.day:02d}"
+    page = ptt_get(f"https://www.ptt.cc/bbs/{PTT_BOARD}/search?q={key}")
+    if 'id="main-container"' not in page:
+        raise RuntimeError("PTT 回應異常（可能被擋）")   # 不當成「沒有串」，下次再試
+    out = []
+    for href, title in re.findall(r'<div class="title">\s*<a href="([^"]+)">([^<]+)</a>', page):
+        t = PTT_TITLE.search(unescape(title))
+        if t and t[1] == key:
+            url = "https://www.ptt.cc" + href
+            out.append((url, ptt_pushes(ptt_get(url), day)))
+    cache[day] = out
+    return out
+
+
+def update_ptt(m, state, now):
+    """為已結束超過 3 小時的存檔，產生 ptt/<影片ID>.json：{"src":[串網址], "p":[[影片秒數, 推噓箭頭, 內文], ...]}"""
+    done = state.setdefault("ptt", {})
+    todo = sorted((x for x in m.values() if x.get("start") and x["id"] not in done
+                   and parse_t(x["start"]) + timedelta(seconds=x.get("duration_sec", 0)) < now - timedelta(hours=3)),
+                  key=lambda x: x["start"], reverse=True)
+    cache, n = {}, 0
+    os.makedirs(P("ptt"), exist_ok=True)
+    for x in todo:
+        start = parse_t(x["start"])
+        span = x.get("duration_sec", 0)
+        days = sorted({start.astimezone(TZ).date(), (start + timedelta(seconds=span)).astimezone(TZ).date()})
+        if len(set(cache) | set(days)) > PTT_MAX_DAYS:
+            continue                    # 這輪額度用完，留給下一輪
+        picked, src = [], []
+        try:
+            for day in days:
+                for url, pushes in ptt_threads(day, cache):
+                    got = [(max(0, int((t - start).total_seconds())), g, s) for t, g, s in pushes
+                           if -60 <= (t - start).total_seconds() <= span + 300]
+                    if got:
+                        picked += got
+                        src.append(url)
+        except Exception as e:
+            print("PTT 暫停：", type(e).__name__, e, file=sys.stderr)
+            break
+        picked.sort(key=lambda p: p[0])
+        if picked:
+            write(f"ptt/{x['id']}.json", jdump({"src": src, "p": [list(p) for p in picked]}) + "\n")
+        done[x["id"]] = len(picked)
+        n += 1
+    print(f"PTT：處理 {n} 支")
+
+
 def news_item(kind, v, ch, now):
     t = v["title"]
     head = {"upcoming": "預約新直播", "live": "開播", "ended": "直播結束，存檔上架", "upload": "新影片上架"}[kind]
@@ -223,7 +311,7 @@ def main():
                 elif not v["live"] and v["id"] not in prev_ids and parse_t(v["start"]) > now - timedelta(hours=48):
                     events.append(("upload", v, owner[v["id"]]))
                 new = {"id": v["id"], "ch": owner[v["id"]], "title": v["title"],
-                       "upload_date": ymd(v["start"]), "duration_sec": v["duration_sec"], "summary": ""}
+                       "upload_date": ymd(v["start"]), "duration_sec": v["duration_sec"], "start": v["start"], "summary": ""}
                 if is_music(v["title"], v["cat"]):
                     new["music"] = True
                 merged = {**m.get(v["id"], {}), **new}
@@ -231,6 +319,10 @@ def main():
                     if k in m.get(v["id"], {}):
                         merged[k] = m[v["id"]][k]
                 m[v["id"]] = merged
+    miss = [i for i, x in m.items() if "start" not in x][:200] if full else []   # 舊資料補上開台時間（PTT 對時用）
+    for d in (details(miss) if miss else []):
+        if d["status"] == "none":
+            m[d["id"]]["start"] = d["start"]
     for x in m.values():                # 舊資料補上音樂標記（只補沒有 music 欄位的；手動寫 false 的不動）
         if "music" not in x and is_music(x.get("title")):
             x["music"] = True
@@ -252,6 +344,25 @@ def main():
             order = {"ended": 0, "live": 1, "upcoming": 2, "upload": 3}   # 同一輪裡：結束 > 開播 > 預約
             add.sort(key=lambda n: order[n["type"]])
             news = (add + news)[:NEWS_MAX]
+            write("news.json", json.dumps(news, ensure_ascii=False, indent=1) + "\n")
+
+    if members:
+        write("members.json", json.dumps(members, ensure_ascii=False, indent=1) + "\n")
+
+    if full:
+        try:
+            update_ptt(m, state, now)
+        except Exception as e:           # PTT 失敗不該讓整個更新失敗
+            print("PTT 略過：", type(e).__name__, e, file=sys.stderr)
+
+    state["seen"] = sorted(seen)
+    write("state.json", dump(state) + "\n")
+    print(f"查詢 {len(ids)} 支；直播中 {len(live)}、預約 {len(upcoming)}、歷史 {len(hist)}、新聞 +{len(events) if not fresh else 0}")
+
+
+if __name__ == "__main__":
+    main()
+        news = (add + news)[:NEWS_MAX]
             write("news.json", json.dumps(news, ensure_ascii=False, indent=1) + "\n")
 
     if members:
