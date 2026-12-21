@@ -23,6 +23,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add live.json streams.json state.json
           [ -f news.json ] && git add news.json
+          [ -f members.json ] && git add members.json
           git diff --cached --quiet && exit 0
           git commit -m "update live data"
           git push
