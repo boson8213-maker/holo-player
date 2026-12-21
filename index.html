@@ -165,9 +165,13 @@ body.v-list #box:not(.mini){display:none}
 .rc{display:flex;flex-direction:column;gap:14px;min-width:0}
 #ptt{border:1.5px solid var(--line);border-radius:16px;background:#0e1633;overflow:hidden}
 #pttHead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
-#pttInfo a{color:var(--pu);font-size:12px;margin-left:10px}
+#pttInfo a,#ytInfo a{color:var(--pu);font-size:12px;margin-left:10px}
+.ctab{padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px;margin-right:6px}
+.ctab.on{border-color:var(--acc);color:var(--acc)}
 #pttBody{height:320px;overflow-y:auto;padding:6px 0;overscroll-behavior:contain}
-@media (max-width:900px){#pttBody{height:260px}}
+#ytChat{display:block;width:100%;height:320px;border:0;background:#0e1633}
+#ytChat[hidden],#pttBody[hidden]{display:none}
+@media (max-width:900px){#pttBody,#ytChat{height:260px}}
 .pu{display:flex;gap:8px;padding:3px 14px;font-size:14px;line-height:1.5}
 .pu .tg{flex:none;width:1.5em;text-align:center;font-weight:700}
 .pu .tg.p{color:#fff}.pu .tg.d{color:#ff6b6b}.pu .tg.n{color:#e6a23c}
@@ -191,7 +195,7 @@ body.v-list #ptt{display:none!important}
 }
 @media (max-width:719px) and (orientation:portrait){   /* 推文面板高度＝螢幕高度 扣掉 頂欄、影片、字幕區、底部導覽列 */
   body.v-watch main{padding-top:118px}
-  #pttBody{height:200px;height:clamp(110px,calc(100dvh - 368px - (100vw - 28px)*9/16),360px)}
+  #pttBody,#ytChat{height:200px;height:clamp(110px,calc(100dvh - 368px - (100vw - 28px)*9/16),360px)}
 }
 #btnTr{margin-left:10px;padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px}
 #btnTr.on{border-color:var(--acc);color:var(--acc)}
@@ -289,8 +293,9 @@ textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px
       <div id="subBody"></div>
     </section>
     <section id="ptt" hidden>
-      <div id="pttHead"><b>PTT 推文</b><span id="pttInfo"></span></div>
+      <div id="pttHead"><span><b id="pttTitle">PTT 推文</b><span id="cTabs" hidden><button class="ctab" data-c="yt">YT 聊天室</button><button class="ctab" data-c="ptt">PTT</button></span></span><span><span id="pttInfo"></span><span id="ytInfo" hidden></span></span></div>
       <div id="pttBody"></div>
+      <iframe id="ytChat" title="YouTube 聊天室" hidden></iframe>
     </section>
     </div>
   </div>
@@ -484,7 +489,7 @@ function render(){
   const root = $('#pageBody'); root.textContent = '';
   const act = query ? '' : page;
   document.querySelectorAll('#side button,#bottom button').forEach(b => b.classList.toggle('on', viewMode === 'list' && b.dataset.p === act));
-  updateFavBtn();
+  updateFavBtn(); layoutChat();
   if (viewMode !== 'list') return;
   const wait = liveWait();
 
@@ -776,18 +781,49 @@ function setPttInfo(j){
 }
 const isLive = () => (byId(curId) || {}).status === 'live';
 async function loadPtt(id){
-  pttData = []; pttIdx = -1; $('#ptt').hidden = true; $('#pttBody').textContent = ''; $('#pttInfo').textContent = '';
+  pttData = []; pttIdx = -1; $('#pttBody').textContent = ''; $('#pttInfo').textContent = ''; layoutChat();
   const j = await fetchPtt(id);
   if (!j || id !== curId) return;
-  pttData = j.p; setPttInfo(j); $('#ptt').hidden = false; syncPtt(true);
+  pttData = j.p; setPttInfo(j); layoutChat(); syncPtt(true);
 }
 setInterval(async () => {   // 直播中：每分鐘重讀一次推文檔，有新的就補上
   if (!curId || !isLive() || document.hidden) return;
   const id = curId, j = await fetchPtt(id);
   if (!j || id !== curId || j.p.length <= pttData.length) return;
   const first = !pttData.length;
-  pttData = j.p; setPttInfo(j); $('#ptt').hidden = false; syncPtt(first);
+  pttData = j.p; setPttInfo(j); layoutChat(); syncPtt(first);
 }, 60000);
+/* ---- 聊天室：直播中／即將開始的影片，可在「YouTube 聊天室」與「PTT 推文」之間切換；存檔只顯示 PTT ---- */
+let chatTab = LS.get('hs_chat', 'yt'), ytChatFor = '';
+function layoutChat(){
+  const v = curId && viewMode === 'watch' ? liveList.find(x => x.id === curId) : null;   // 只有 live.json 的項目有 status
+  const ok = !!v && (v.status === 'live' || v.status === 'upcoming'), hasP = pttData.length > 0;
+  const useYt = ok && chatTab === 'yt';
+  $('#ptt').hidden = !(ok || hasP);
+  $('#cTabs').hidden = !ok; $('#pttTitle').hidden = ok;
+  document.querySelectorAll('.ctab').forEach(b => b.classList.toggle('on', b.dataset.c === (useYt ? 'yt' : 'ptt')));
+  $('#pttBody').hidden = useYt; $('#pttInfo').hidden = useYt;
+  const yc = $('#ytChat'), yi = $('#ytInfo');
+  yc.hidden = !useYt; yi.hidden = !useYt;
+  if (useYt){
+    if (ytChatFor !== curId){
+      ytChatFor = curId;
+      yi.textContent = '';
+      const a = el('a', null, '彈出聊天室'); a.href = 'https://www.youtube.com/live_chat?is_popout=1&v=' + curId; a.target = '_blank'; a.rel = 'noopener'; yi.append(a);
+      if (location.hostname){
+        yc.removeAttribute('srcdoc');
+        yc.src = 'https://www.youtube.com/live_chat?v=' + curId + '&embed_domain=' + encodeURIComponent(location.hostname) + '&dark_theme=1';
+      } else {
+        yc.srcdoc = '<p style="font:14px sans-serif;color:#8e9ac8;padding:16px">聊天室需要用網址開啟（例如 GitHub Pages），file:// 無法嵌入。</p>';
+      }
+    }
+  } else if (ytChatFor){ ytChatFor = ''; yc.removeAttribute('srcdoc'); yc.src = 'about:blank' }   // 切走就停止載入，省流量
+  if (ok && !hasP && !useYt && !$('#pttBody').firstChild) $('#pttBody').append(el('div', 'nosub', '這場還沒有 PTT 推文'));
+}
+document.querySelectorAll('.ctab').forEach(b => b.onclick = () => {
+  chatTab = b.dataset.c; LS.set('hs_chat', chatTab); layoutChat();
+  if (chatTab === 'ptt'){ const pb = $('#pttBody'); pb.scrollTop = pb.scrollHeight }
+});
 function pttRow(i, anim){
   const [sec, g, x, uid, rt] = pttData[i], d = el('div', 'pu' + (anim ? ' new' : ''));
   d.append(el('span', 'tg ' + (g === '推' ? 'p' : g === '噓' ? 'd' : 'n'), g));
