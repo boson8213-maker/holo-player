@@ -6,6 +6,7 @@
 streams.json 每支影片可有：
   summary  內容摘要，新影片會先留空字串，之後手動（或請人）填；腳本不會覆蓋已存在的內容。
   music    true＝音樂（歌枠／翻唱／MV 等）。新影片依「YouTube 分類是音樂」或標題關鍵字自動判斷；手動改成 true/false 會被保留。
+members.json 是頻道名稱與頭像網址（完整更新時產生），網頁用來顯示頻道頭像。
 news.json 由腳本自動新增（預約、開播、結束存檔、新投稿），最新的在最前面，最多保留 NEWS_MAX 則；手動加的項目也會保留。
 """
 import json, os, re, sys, urllib.error, urllib.parse, urllib.request
@@ -68,7 +69,7 @@ def load_channels():
 
 def resolve(h, state):
     c = state["channels"].get(h)
-    if c:
+    if c and "avatar" in c:
         return c
     p = {"part": "snippet,contentDetails"}
     if re.fullmatch(r"UC[\w-]{22}", h):
@@ -80,7 +81,10 @@ def resolve(h, state):
         print("找不到頻道，略過：" + h, file=sys.stderr)
         return None
     it = j["items"][0]
-    c = {"name": it["snippet"]["title"], "uploads": it["contentDetails"]["relatedPlaylists"]["uploads"], "boot": False}
+    th = it["snippet"].get("thumbnails", {})
+    av = (th.get("medium") or th.get("default") or {}).get("url", "")   # 頻道頭像，順便存起來（同一次查詢，不多花配額）
+    c = {"name": it["snippet"]["title"], "uploads": it["contentDetails"]["relatedPlaylists"]["uploads"],
+         "boot": bool(c and c.get("boot")), "avatar": av}   # 舊的快取沒有頭像時重查一次，但保留 boot 狀態
     state["channels"][h] = c
     return c
 
@@ -179,6 +183,7 @@ def main():
     events = []                         # (種類, 影片, 頻道)
 
     owner = {}                          # 影片 ID -> 頻道名稱
+    members = []                        # 頻道名稱＋頭像，給網頁用
     if full:
         for h, override in load_channels():
             c = resolve(h, state)
@@ -186,6 +191,7 @@ def main():
                 continue
             if override:
                 c["name"] = override
+            members.append({"name": c["name"], "avatar": c.get("avatar", "")})
             for i in list_ids(c["uploads"], everything=not c.get("boot")):  # 新頻道第一次抓全部，之後只看最新 50 支
                 if i not in seen:
                     owner[i] = c["name"]
@@ -247,6 +253,9 @@ def main():
             add.sort(key=lambda n: order[n["type"]])
             news = (add + news)[:NEWS_MAX]
             write("news.json", json.dumps(news, ensure_ascii=False, indent=1) + "\n")
+
+    if members:
+        write("members.json", json.dumps(members, ensure_ascii=False, indent=1) + "\n")
 
     state["seen"] = sorted(seen)
     write("state.json", dump(state) + "\n")
