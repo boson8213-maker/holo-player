@@ -229,6 +229,19 @@ dialog::backdrop{background:#050816cc}
 dialog button{background:#1a2552;border:1px solid #34439a;border-radius:10px;padding:8px 14px}
 dialog code{background:#1a2552;padding:1px 6px;border-radius:4px}
 textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;font:13px monospace}
+@media (min-width:901px){#subs+#ctrl{margin-top:8px}}
+/* ---------- 劇場模式：隱藏頂欄與導覽列，影片放到最大；寬螢幕時聊天室／PTT 固定在右側 ---------- */
+#exitTheater{display:none;position:fixed;top:calc(8px + env(safe-area-inset-top));right:12px;z-index:60;padding:6px 16px;border-radius:99px;background:#0b1230d9;border:1px solid #4a7dff;backdrop-filter:blur(8px);font-size:13px;cursor:pointer}
+body.v-watch.theater #exitTheater{display:block}
+body.v-watch.theater header,body.v-watch.theater nav.side,body.v-watch.theater nav.bottom{display:none}
+body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bottom));max-width:none}
+#btnTheater.on{border-color:var(--acc);color:var(--acc)}
+@media (min-width:901px){
+  body.v-watch.theater .wl{grid-template-columns:minmax(0,1fr) 360px}
+  body.v-watch.theater #stage{width:min(100%,calc((100vh - 64px)*16/9));margin:0 auto}
+  body.v-watch.theater .rc{position:sticky;top:48px}
+  body.v-watch.theater #pttBody,body.v-watch.theater #ytChat{height:calc(100vh - 120px)}
+}
 </style>
 </head>
 <body>
@@ -264,6 +277,7 @@ textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px
     <button id="btnImport" aria-label="匯入清單／設定"><svg class="i"><use href="#set"/></svg></button>
   </div>
 </header>
+<button id="exitTheater">✕ 退出劇場模式</button>
 
 <nav class="side" id="side"></nav>
 <nav class="bottom" id="bottom"></nav>
@@ -281,17 +295,18 @@ textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px
       <div id="now">—</div>
       <div id="nowMeta"></div>
       <div id="err"></div>
-      <div id="ctrl">
-        <button id="btnFav"><svg class="i"><use href="#heart"/></svg><span>收藏</span></button>
-        <button id="btnAuto" class="on" title="捲到播放器之外時自動縮成小視窗">自動縮小</button>
-      </div>
-    </div>
-    <div class="rc">
-    <section id="subs" hidden>
+      <section id="subs" hidden>
       <div id="subHead"><b>字幕對照</b><span><label><input type="checkbox" id="showJa" checked> 日文</label><label><input type="checkbox" id="showZh" checked> 繁中</label><button id="btnTr" title="顯示整支影片的字幕清單">逐字稿</button></span></div>
       <div id="subNow"><div class="ja"></div><div class="zh"></div><div id="subMsg" class="nosub"></div></div>
       <div id="subBody"></div>
     </section>
+      <div id="ctrl">
+        <button id="btnFav"><svg class="i"><use href="#heart"/></svg><span>收藏</span></button>
+        <button id="btnAuto" class="on" title="捲到播放器之外時自動縮成小視窗">自動縮小</button>
+        <button id="btnTheater" title="隱藏頂欄與導覽列，影片放到最大（Esc 退出）">劇場模式</button>
+      </div>
+    </div>
+    <div class="rc">
     <section id="ptt" hidden>
       <div id="pttHead"><span><b id="pttTitle">PTT 推文</b><span id="cTabs" hidden><button class="ctab" data-c="yt">YT 聊天室</button><button class="ctab" data-c="ptt">PTT</button></span></span><span><span id="pttInfo"></span><span id="ytInfo" hidden></span></span></div>
       <div id="pttBody"></div>
@@ -608,7 +623,12 @@ $('#q').oninput = e => {
 };
 
 /* ---- 路由：清單頁 / 播放頁（用網址 # 切換，手機返回鍵可回清單） ---- */
-const applyBody = () => { document.body.className = 'v-' + viewMode };
+let theater = LS.get('hs_theater', false);
+const applyBody = () => { document.body.className = 'v-' + viewMode + (theater ? ' theater' : ''); $('#btnTheater').classList.toggle('on', theater) };
+const setTheater = on => { theater = on; LS.set('hs_theater', on); applyBody(); window.scrollTo(0, 0) };
+$('#btnTheater').onclick = () => setTheater(!theater);
+$('#exitTheater').onclick = () => setTheater(false);
+addEventListener('keydown', e => { if (e.key === 'Escape' && theater && viewMode === 'watch' && !$('#dlg').open) setTheater(false) });
 function route(){
   const m = location.hash.match(/^#v=([\w-]{11})$/);
   viewMode = m ? 'watch' : 'list';
@@ -779,7 +799,7 @@ function setPttInfo(j){
   const info = $('#pttInfo'); info.textContent = '';
   (j.src || []).filter(u => /^https:\/\/www\.ptt\.cc\//.test(u)).slice(0, 3).forEach((u, i) => { const a = el('a', null, '原串' + (i + 1)); a.href = u; a.target = '_blank'; a.rel = 'noopener'; info.append(a) });
 }
-const isLive = () => (byId(curId) || {}).status === 'live';
+const isLive = () => { const v = liveList.find(x => x.id === curId); return !!v && (v.status === 'live' || v.status === 'upcoming') };   // 直播中、即將開始都當「進行中」：顯示全部推文並每分鐘更新
 async function loadPtt(id){
   pttData = []; pttIdx = -1; $('#pttBody').textContent = ''; $('#pttInfo').textContent = ''; layoutChat();
   const j = await fetchPtt(id);
