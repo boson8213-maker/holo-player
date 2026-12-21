@@ -26,7 +26,7 @@ NEWS_MAX = 50
 PTT_BOARD = "C_Chat"
 PTT_TITLE = re.compile(r"Hololive.*直播單.*\((\d{7})\)")   # 例：[討論] [Vtub] Hololive 晚間直播單 (1151221)
 PTT_MAX_DAYS = 3        # 每次完整更新最多抓幾天份的串，歷史資料分批慢慢補，不一次打太多請求
-PTT_VER = 2           # 推文檔格式版本；變動時會把已處理的影片重抓一遍（每輪仍受 PTT_MAX_DAYS 限制）
+PTT_VER = 3           # 推文檔格式版本；變動時會把已處理的影片重抓一遍（每輪仍受 PTT_MAX_DAYS 限制）
 PTT_UA = "Mozilla/5.0 (compatible; holo-stream-hub; personal use)"
 jdump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 # 與網頁 index.html 裡的 MUSIC_RE 保持一致
@@ -227,17 +227,18 @@ def update_ptt(m, state, now):
         try:
             for day in days:
                 for url, pushes in ptt_threads(day, cache):
-                    got = [(max(0, int((t - start).total_seconds())), g, s, u, t.strftime("%m/%d %H:%M")) for t, g, s, u in pushes
-                           if -60 <= (t - start).total_seconds() <= span + 300]
+                    got = [(int((t - start).total_seconds()), g, s, u, t.strftime("%m/%d %H:%M")) for t, g, s, u in pushes
+                           if (t - start).total_seconds() <= span + 300]   # 開台前的全留、到結束後 5 分鐘為止
                     if got:
                         picked += got
                         src.append(url)
         except Exception as e:
             print("PTT 暫停：", type(e).__name__, e, file=sys.stderr)
             break
-        picked.sort(key=lambda p: p[0])
+        picked.sort(key=lambda p: p[0])   # 先用真實時間排序，開台前的推文順序才不會亂
         if picked:
-            write(f"ptt/{x['id']}.json", jdump({"src": src, "p": [list(p) for p in picked]}) + "\n")
+            out = [[max(0, p[0]), *p[1:]] for p in picked]   # 開台前的推文秒數記為 0，網頁一開始就會看到
+            write(f"ptt/{x['id']}.json", jdump({"src": src, "p": out}) + "\n")
         done[x["id"]] = len(picked)
         n += 1
     print(f"PTT：處理 {n} 支")
