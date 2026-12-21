@@ -7,7 +7,7 @@ streams.json 每支影片可有：
   summary  內容摘要，新影片會先留空字串，之後手動（或請人）填；腳本不會覆蓋已存在的內容。
   music    true＝音樂（歌枠／翻唱／MV 等）。新影片依「YouTube 分類是音樂」或標題關鍵字自動判斷；手動改成 true/false 會被保留。
 members.json 是頻道名稱與頭像網址（完整更新時產生），網頁用來顯示頻道頭像。
-ptt/<影片ID>.json 是該場直播同時段的 PTT 推文，含帳號 ID 與實際時間（只在完整更新時抓，一次最多 3 天份）。
+ptt/<影片ID>.json 是該場直播同時段的 PTT 推文，含帳號 ID 與實際時間。直播中每次執行都更新；結束存檔則只在完整更新時補最終版（一次最多 3 天份）。
 news.json 由腳本自動新增（預約、開播、結束存檔、新投稿），最新的在最前面，最多保留 NEWS_MAX 則；手動加的項目也會保留。
 """
 import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -206,6 +206,39 @@ def ptt_threads(day, cache):
     return out
 
 
+def ptt_collect(start, limit_sec, days, cache):
+    """蒐集 start 之後 limit_sec 秒內（含開台前）的推文 -> (排序後的 [秒數(可為負), 推噓, 內文, ID, 時間], 串網址清單)"""
+    picked, src = [], []
+    for day in days:
+        for url, pushes in ptt_threads(day, cache):
+            got = [(int((t - start).total_seconds()), g, s, u, t.strftime("%m/%d %H:%M")) for t, g, s, u in pushes
+                   if (t - start).total_seconds() <= limit_sec]
+            if got:
+                picked += got
+                src.append(url)
+    picked.sort(key=lambda p: p[0])   # 先用真實時間排序，開台前的推文順序才不會亂
+    return [[max(0, p[0]), *p[1:]] for p in picked], src   # 開台前的推文秒數記為 0
+
+
+def update_ptt_live(live, now):
+    """直播中的場次：每次執行都重抓一次，覆蓋 ptt/<影片ID>.json（結束後由 update_ptt 補上最終版）。"""
+    if not live:
+        return
+    os.makedirs(P("ptt"), exist_ok=True)
+    cache = {}
+    for v in live:
+        start = parse_t(v["start"])
+        days = sorted({start.astimezone(TZ).date(), now.date()})
+        try:
+            out, src = ptt_collect(start, (now - start).total_seconds() + 300, days, cache)
+        except Exception as e:
+            print("PTT（直播中）暫停：", type(e).__name__, e, file=sys.stderr)
+            return
+        if out:
+            write(f"ptt/{v['id']}.json", jdump({"src": src, "p": out}) + "\n")
+    print(f"PTT（直播中）：更新 {len(live)} 場")
+
+
 def update_ptt(m, state, now):
     """為已結束超過 3 小時的存檔，產生 ptt/<影片ID>.json：{"src":[串網址], "p":[[影片秒數, 推噓箭頭, 內文, 帳號ID, "月/日 時:分"], ...]}"""
     if state.get("ptt_ver") != PTT_VER:   # 格式更新：已處理清單作廢，重新慢慢補
@@ -223,22 +256,13 @@ def update_ptt(m, state, now):
         days = sorted({start.astimezone(TZ).date(), (start + timedelta(seconds=span)).astimezone(TZ).date()})
         if len(set(cache) | set(days)) > PTT_MAX_DAYS:
             continue                    # 這輪額度用完，留給下一輪
-        picked, src = [], []
         try:
-            for day in days:
-                for url, pushes in ptt_threads(day, cache):
-                    got = [(int((t - start).total_seconds()), g, s, u, t.strftime("%m/%d %H:%M")) for t, g, s, u in pushes
-                           if (t - start).total_seconds() <= span + 300]   # 開台前的全留、到結束後 5 分鐘為止
-                    if got:
-                        picked += got
-                        src.append(url)
+            picked, src = ptt_collect(start, span + 300, days, cache)   # 開台前全留、到結束後 5 分鐘為止
         except Exception as e:
             print("PTT 暫停：", type(e).__name__, e, file=sys.stderr)
             break
-        picked.sort(key=lambda p: p[0])   # 先用真實時間排序，開台前的推文順序才不會亂
         if picked:
-            out = [[max(0, p[0]), *p[1:]] for p in picked]   # 開台前的推文秒數記為 0，網頁一開始就會看到
-            write(f"ptt/{x['id']}.json", jdump({"src": src, "p": out}) + "\n")
+            write(f"ptt/{x['id']}.json", jdump({"src": src, "p": picked}) + "\n")
         done[x["id"]] = len(picked)
         n += 1
     print(f"PTT：處理 {n} 支")
@@ -355,6 +379,10 @@ def main():
     if members:
         write("members.json", json.dumps(members, ensure_ascii=False, indent=1) + "\n")
 
+    try:                                 # 直播中：不分完整／輕量模式，每次都更新推文
+        update_ptt_live(live, now)
+    except Exception as e:
+        print("PTT（直播中）略過：", type(e).__name__, e, file=sys.stderr)
     if full:
         try:
             update_ptt(m, state, now)
