@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """多頻道版：更新 live.json（直播中/預約）、streams.json（歷史直播）、news.json（動態新聞）、state.json（快取）。
 頻道清單放在 channels.json：字串（@handle 或 UC 頻道 ID），或 {"handle": "@xxx", "name": "顯示名稱"}。
-環境變數：MODE（full 完整更新｜auto 只在有直播事件時輕量更新）、YT_API_KEY（必填）、CHANNELS（逗號分隔，覆蓋 channels.json）、ONLY_LIVE（預設 1）。
+環境變數：MODE（full 完整更新｜auto 只在有直播事件時輕量更新）、YT_API_KEY（必填）、CHANNELS（逗號分隔，覆蓋 channels.json）、ONLY_LIVE（預設 1）、
+HOLODEX_KEY（選填，聯動偵測用；沒設就略過）、HOLODEX_PAGES（每頻道每次完整更新往回補幾頁舊影片，每頁 50 支，預設 6）。
 
 streams.json 每支影片可有：
   summary  內容摘要，新影片會先留空字串，之後手動（或請人）填；腳本不會覆蓋已存在的內容。
   music    true＝音樂（歌枠／翻唱／MV 等）。新影片依「YouTube 分類是音樂」或標題關鍵字自動判斷；手動改成 true/false 會被保留。
+  collab   true＝聯動（Holodex 偵測到簡介提到其他成員頻道）；partners 是對方的頻道名稱清單。非聯動就不寫這兩個欄位。
 members.json 是頻道名稱與頭像網址（完整更新時產生），網頁用來顯示頻道頭像。
 ptt/<影片ID>.json 是該場直播對應的那一串（依開台日期與日間/晚間）的 PTT 推文，含帳號 ID 與實際時間。直播中與 24 小時內即將開始的場次每次執行都更新；結束存檔則只在完整更新時補最終版（一次最多 3 天份）。
 news.json 由腳本自動新增（預約、開播、結束存檔、新投稿），最新的在最前面，最多保留 NEWS_MAX 則；手動加的項目也會保留。
@@ -29,6 +31,10 @@ PTT_DAY_FROM, PTT_NIGHT_FROM = 5, 18   # 開台時間 05:00–17:59 歸日間串
 PTT_MAX_DAYS = 3        # 每次完整更新最多抓幾天份的串，歷史資料分批慢慢補，不一次打太多請求
 PTT_VER = 4           # 推文檔格式版本；變動時會把已處理的影片重抓一遍（每輪仍受 PTT_MAX_DAYS 限制）
 PTT_UA = "Mozilla/5.0 (compatible; holo-stream-hub; personal use)"
+HDX_KEY = os.environ.get("HOLODEX_KEY", "")
+HDX_API = "https://holodex.net/api/v2/videos"
+HDX_PAGE = 50
+HDX_PAGES = int(os.environ.get("HOLODEX_PAGES", "6"))
 jdump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 # 與網頁 index.html 裡的 MUSIC_RE 保持一致
 MUSIC_RE = re.compile(r"歌|ライブ|MV|cover|original|オリジナル|カラオケ|karaoke|music|弾き語り|sing", re.I)
@@ -295,6 +301,69 @@ def update_ptt(m, state, now):
     print(f"PTT：處理 {n} 支")
 
 
+def hdx_page(chid, offset):
+    """Holodex：某頻道的影片（新→舊）一頁，附 mentions（簡介提到的頻道）。"""
+    time.sleep(0.4)
+    q = urllib.parse.urlencode({"channel_id": chid, "include": "mentions", "limit": HDX_PAGE, "offset": offset,
+                                "sort": "available_at", "order": "desc"})
+    req = urllib.request.Request(HDX_API + "?" + q, headers={"X-APIKEY": HDX_KEY, "User-Agent": PTT_UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        j = json.load(r)
+    return j if isinstance(j, list) else j.get("items", [])
+
+
+def apply_collab(m, chid, vids):
+    """把 Holodex 的 mentions 寫進影片（streams.json 的存檔，以及 live.json 的直播中／預約）：有提到其他 vtuber 頻道＝聯動。回傳有更新的支數。"""
+    n = 0
+    for v in vids:
+        x = m.get(v.get("id"))
+        if not x:
+            continue
+        ps = []
+        for c in v.get("mentions") or []:
+            if c.get("id") != chid and c.get("type") != "subber" and c.get("name") and c["name"] not in ps:
+                ps.append(c["name"])
+        if ps:
+            if not x.get("collab") or x.get("partners") != ps:
+                x["collab"], x["partners"] = True, ps
+                n += 1
+        elif x.pop("collab", None) is not None:
+            x.pop("partners", None)
+            n += 1
+    return n
+
+
+def update_collab(m, state, chids):   # m：影片 ID -> 影片（存檔與直播／預約都放進來）
+    """每個頻道每次：先刷新最新一頁（新影片、剛改過的簡介），再從上次的進度往回補 HDX_PAGES 頁舊影片。
+    進度存在 state["hdx"][頻道ID]（-1＝已補完）。Holodex 出錯只略過，不影響其他更新。"""
+    if not HDX_KEY:
+        print("Holodex：沒有 HOLODEX_KEY，略過聯動偵測")
+        return
+    cur = state.setdefault("hdx", {})
+    n = pages = 0
+    for chid in chids.values():
+        off = cur.get(chid, HDX_PAGE)
+        try:
+            vids = hdx_page(chid, 0); pages += 1
+            n += apply_collab(m, chid, vids)
+            if len(vids) < HDX_PAGE:
+                off = -1
+            for _ in range(HDX_PAGES):
+                if off < 0:
+                    break
+                vids = hdx_page(chid, off); pages += 1
+                n += apply_collab(m, chid, vids)
+                off = off + HDX_PAGE if len(vids) >= HDX_PAGE else -1
+            cur[chid] = off
+        except urllib.error.HTTPError as e:
+            print(f"Holodex 錯誤 {e.code}，這個頻道略過", file=sys.stderr)
+            if e.code in (401, 403):   # 金鑰有問題：不用繼續打
+                break
+        except Exception as e:
+            print("Holodex 略過：", type(e).__name__, e, file=sys.stderr)
+    print(f"Holodex：查 {pages} 頁，聯動標記更新 {n} 支")
+
+
 def news_item(kind, v, ch, now):
     t = v["title"]
     head = {"upcoming": "預約新直播", "live": "開播", "ended": "直播結束，存檔上架", "upload": "新影片上架"}[kind]
@@ -331,11 +400,13 @@ def main():
     prev_ids = set(m)                   # 更新前已有的歷史影片
     old_live = {v["id"] for v in pend.get("live", [])}
     old_up = {v["id"] for v in pend.get("upcoming", [])}
+    old_rows = {v["id"]: v for v in pend.get("live", []) + pend.get("upcoming", [])}   # 輕量模式重建列時，沿用上次的聯動標記
     tracked = old_live | old_up         # 上次就在追蹤的直播／預約
     fresh = not prev_ids and not tracked   # 第一次執行：不產生新聞，避免一次洗版
     events = []                         # (種類, 影片, 頻道)
 
     owner = {}                          # 影片 ID -> 頻道名稱
+    chids = {}                          # 頻道名稱 -> UC 頻道 ID（給 Holodex 用）
     members = []                        # 頻道名稱＋頭像，給網頁用
     if full:
         for h, override in load_channels():
@@ -345,6 +416,7 @@ def main():
             if override:
                 c["name"] = override
             members.append({"name": c["name"], "avatar": c.get("avatar", "")})
+            chids[c["name"]] = "UC" + c["uploads"][2:]   # 上傳清單 ID 就是頻道 ID 把 UC 換成 UU
             for i in list_ids(c["uploads"], everything=not c.get("boot")):  # 新頻道第一次抓全部，之後只看最新 50 支
                 if i not in seen:
                     owner[i] = c["name"]
@@ -359,6 +431,8 @@ def main():
     live, upcoming = [], []
     for v in vs:
         row = {"id": v["id"], "ch": owner[v["id"]], "title": v["title"], "status": v["status"], "start": v["start"]}
+        if old_rows.get(v["id"], {}).get("collab"):
+            row["collab"], row["partners"] = True, old_rows[v["id"]].get("partners", [])
         if v["status"] == "live":
             live.append(row)
             if v["id"] not in old_live:
@@ -391,6 +465,11 @@ def main():
     for x in m.values():                # 舊資料補上音樂標記（只補沒有 music 欄位的；手動寫 false 的不動）
         if "music" not in x and is_music(x.get("title")):
             x["music"] = True
+    if full:
+        try:                            # 聯動偵測失敗不該讓整個更新失敗
+            update_collab({**m, **{r["id"]: r for r in live + upcoming}}, state, chids)
+        except Exception as e:
+            print("聯動偵測略過：", type(e).__name__, e, file=sys.stderr)
     live.sort(key=lambda v: v["start"], reverse=True)
     upcoming.sort(key=lambda v: v["start"])
     hist = sorted(m.values(), key=lambda v: (v.get("upload_date", ""), v["id"]), reverse=True)
@@ -404,31 +483,4 @@ def main():
         news = []
     if events and not fresh:
         have = {(n.get("type"), n.get("id")) for n in news if isinstance(n, dict)}
-        add = [news_item(k, v, ch, now) for k, v, ch in events if (k, v["id"]) not in have]
-        if add:
-            order = {"ended": 0, "live": 1, "upcoming": 2, "upload": 3}   # 同一輪裡：結束 > 開播 > 預約
-            add.sort(key=lambda n: order[n["type"]])
-            news = (add + news)[:NEWS_MAX]
-            write("news.json", json.dumps(news, ensure_ascii=False, indent=1) + "\n")
-
-    if members:
-        write("members.json", json.dumps(members, ensure_ascii=False, indent=1) + "\n")
-
-    try:                                 # 直播中＋24 小時內即將開始：不分完整／輕量模式，每次都更新推文（串還沒開就什麼都不寫）
-        soon = [v for v in upcoming if parse_t(v["start"]) - now < timedelta(hours=24)]
-        update_ptt_live(live + soon, now)
-    except Exception as e:
-        print("PTT（直播中）略過：", type(e).__name__, e, file=sys.stderr)
-    if full:
-        try:
-            update_ptt(m, state, now)
-        except Exception as e:           # PTT 失敗不該讓整個更新失敗
-            print("PTT 略過：", type(e).__name__, e, file=sys.stderr)
-
-    state["seen"] = sorted(seen)
-    write("state.json", dump(state) + "\n")
-    print(f"查詢 {len(ids)} 支；直播中 {len(live)}、預約 {len(upcoming)}、歷史 {len(hist)}、新聞 +{len(events) if not fresh else 0}")
-
-
-if __name__ == "__main__":
-    main()
+        add = [news_item(k, v, ch, now)
