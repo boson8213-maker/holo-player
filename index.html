@@ -161,6 +161,29 @@ body.v-list #box:not(.mini){display:none}
 #subs{border:1.5px solid var(--line);border-radius:16px;background:#0e1633;overflow:hidden}
 #subHead{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
 #subHead label{margin-left:12px;color:var(--mute);font-size:13px}
+/* PTT 推文 */
+.rc{display:flex;flex-direction:column;gap:14px;min-width:0}
+#ptt{border:1.5px solid var(--line);border-radius:16px;background:#0e1633;overflow:hidden}
+#pttHead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+#pttInfo a{color:var(--pu);font-size:12px;margin-left:10px}
+#pttBody{height:230px;overflow-y:auto;padding:6px 0;overscroll-behavior:contain}
+@media (max-width:900px){#pttBody{height:200px}}
+.pu{display:flex;gap:8px;padding:3px 14px;font-size:14px;line-height:1.5}
+.pu .tg{flex:none;width:1.5em;text-align:center;font-weight:700}
+.pu .tg.p{color:#fff}.pu .tg.d{color:#ff6b6b}.pu .tg.n{color:#e6a23c}
+.pu .tx{flex:1;min-width:0;word-break:break-word}
+.pu small{flex:none;color:var(--mute);font-size:11px;padding-top:3px}
+.pu.new{animation:pin .35s}
+@keyframes pin{from{opacity:0;transform:translateY(6px)}}
+body.v-list #ptt{display:none!important}
+#btnTr{margin-left:10px;padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px}
+#btnTr.on{border-color:var(--acc);color:var(--acc)}
+#subNow{min-height:104px;padding:16px;display:flex;flex-direction:column;justify-content:center;gap:6px;text-align:center}
+#subNow .ja{font-size:18px;line-height:1.5}
+#subNow .zh{font-size:17px;line-height:1.5;color:#9fd0ff}
+#subs.tr #subNow{border-bottom:1px solid var(--line)}
+#subBody{display:none}
+#subs.tr #subBody{display:block}
 #subBody{max-height:62vh;overflow-y:auto;position:relative;overscroll-behavior:contain}
 @media (max-width:900px){#subBody{max-height:260px}}
 .cue{padding:8px 14px;cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid #1b2552}
@@ -238,10 +261,17 @@ textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px
         <select id="rate"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
       </div>
     </div>
+    <div class="rc">
     <section id="subs" hidden>
-      <div id="subHead"><b>字幕對照</b><span><label><input type="checkbox" id="showJa" checked> 日文</label><label><input type="checkbox" id="showZh" checked> 繁中</label></span></div>
+      <div id="subHead"><b>字幕對照</b><span><label><input type="checkbox" id="showJa" checked> 日文</label><label><input type="checkbox" id="showZh" checked> 繁中</label><button id="btnTr" title="顯示整支影片的字幕清單">逐字稿</button></span></div>
+      <div id="subNow"><div class="ja"></div><div class="zh"></div><div id="subMsg" class="nosub"></div></div>
       <div id="subBody"></div>
     </section>
+    <section id="ptt" hidden>
+      <div id="pttHead"><b>PTT 推文</b><span id="pttInfo"></span></div>
+      <div id="pttBody"></div>
+    </section>
+    </div>
   </div>
   <div id="pageBody"></div>
 </main>
@@ -575,7 +605,7 @@ function play(id){
   $('#now').textContent = v ? (v.title || v.id) : id;
   $('#nowMeta').textContent = v ? [v.ch, v.upload_date ? fmtDate(v.upload_date) : (v.start ? fmtWhen(v.start) : '')].filter(Boolean).join(' · ') : '';
   hist = [id, ...hist.filter(x => x !== id)].slice(0, 50); LS.set('hs_hist', hist);
-  loadSubs(id);
+  loadSubs(id); loadPtt(id);
   if (!apiReady){ pending = id; render(); return }
   const start = (v && v.status === 'live') ? 0 : prog[id] > 15 ? Math.floor(prog[id] - 3) : 0;
   started = true;
@@ -717,21 +747,59 @@ const IDB = {
     t.oncomplete = () => r(true); t.onerror = () => r(false);
   } catch { r(false) } }) }
 };
-let cues = [], cueEls = [], actIdx = -1;
+let cues = [], cueEls = [], actIdx = -1, trOn = LS.get('hs_tr', false);
+const setNow = i => { const c = cues[i]; $('#subNow .ja').textContent = c ? (c.ja || '') : ''; $('#subNow .zh').textContent = c ? (c.zh || '') : '' };
+function scrollCue(i, behavior){ const e = cueEls[i], b = $('#subBody'); if (e && trOn) b.scrollTo({ top: e.offsetTop - b.clientHeight / 2 + e.clientHeight / 2, behavior }) }
+/* ---- PTT 推文（ptt/<影片ID>.json，由排程腳本產生；依播放時間同步顯示） ---- */
+let pttData = [], pttIdx = -1;
+const mmss = x => fmtDur(Math.max(0, Math.floor(x))) || '0:00';
+async function loadPtt(id){
+  pttData = []; pttIdx = -1; $('#ptt').hidden = true; $('#pttBody').textContent = ''; $('#pttInfo').textContent = '';
+  try {
+    const r = await fetch('ptt/' + id + '.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (id !== curId || !j || !Array.isArray(j.p) || !j.p.length) return;
+    pttData = j.p;
+    const info = $('#pttInfo');
+    (j.src || []).filter(u => /^https:\/\/www\.ptt\.cc\//.test(u)).slice(0, 3).forEach((u, i) => { const a = el('a', null, '原串' + (i + 1)); a.href = u; a.target = '_blank'; a.rel = 'noopener'; info.append(a) });
+    $('#ptt').hidden = false; syncPtt(true);
+  } catch {}
+}
+function syncPtt(force){
+  if (!pttData.length || !player || !player.getCurrentTime) return;
+  let t; try { t = player.getCurrentTime() } catch { return }
+  let lo = 0, hi = pttData.length;
+  while (lo < hi){ const m = (lo + hi) >> 1; if (pttData[m][0] <= t) lo = m + 1; else hi = m }
+  if (lo === pttIdx && !force) return;
+  const grow = lo > pttIdx && lo - pttIdx <= 3 && pttIdx >= 0;   // 往前播一兩則：新進來的那幾則加動畫
+  const from = Math.max(0, lo - 30), body = $('#pttBody'); body.textContent = '';
+  if (!lo) body.append(el('div', 'nosub', '這個時間點還沒有推文'));
+  for (let i = from; i < lo; i++){
+    const [sec, g, x] = pttData[i], d = el('div', 'pu' + (grow && i >= pttIdx ? ' new' : ''));
+    d.append(el('span', 'tg ' + (g === '推' ? 'p' : g === '噓' ? 'd' : 'n'), g), el('span', 'tx', x), el('small', null, mmss(sec)));
+    body.append(d);
+  }
+  pttIdx = lo; body.scrollTop = body.scrollHeight;
+}
+setInterval(() => syncPtt(false), 500);
+
+function applyTr(){ $('#subs').classList.toggle('tr', trOn); $('#btnTr').classList.toggle('on', trOn); scrollCue(actIdx, 'auto') }
+$('#btnTr').onclick = () => { trOn = !trOn; LS.set('hs_tr', trOn); applyTr() };
 async function loadSubs(id){
   const c = await IDB.get(id);
   if (id !== curId) return;
   cues = c || []; cueEls = []; actIdx = -1;
   const body = $('#subBody'); body.textContent = '';
-  $('#subs').hidden = false;
-  if (!cues.length){
-    body.innerHTML = '<div class="nosub">這支影片還沒有字幕。用 build_subs.py 產生字幕 JSON，再從右上角設定圖示「匯入清單」匯入。</div>';
-    return;
-  }
+  $('#subs').hidden = false; setNow(-1);
+  $('#btnTr').hidden = !cues.length;
+  $('#subMsg').textContent = cues.length ? '' : '這支影片還沒有字幕。用 build_subs.py 產生字幕 JSON，再從右上角設定圖示「匯入清單」匯入。';
+  applyTr();
+  if (!cues.length) return;
   const frag = document.createDocumentFragment();
   cues.forEach((c, i) => {
     const d = document.createElement('div'); d.className = 'cue';
-    const t = fmtDur(Math.floor(c.s));
+    const t = c.s < 1 ? '0:00' : fmtDur(Math.floor(c.s));
     d.innerHTML = '<div class="ja"><small></small><span></span></div><div class="zh"></div>';
     d.querySelector('small').textContent = t;
     d.querySelector('.ja span').textContent = c.ja || '';
@@ -752,11 +820,10 @@ setInterval(() => {
   let i; try { i = findCue(player.getCurrentTime()) } catch { return }
   if (i === actIdx) return;
   if (cueEls[actIdx]) cueEls[actIdx].classList.remove('act');
-  actIdx = i;
+  actIdx = i; setNow(i);
   const el = cueEls[i]; if (!el) return;
   el.classList.add('act');
-  const b = $('#subBody');
-  b.scrollTo({ top: el.offsetTop - b.clientHeight / 2 + el.clientHeight / 2, behavior: 'smooth' });
+  scrollCue(i, 'smooth');
 }, 300);
 for (const [id, cls] of [['showJa', 'hja'], ['showZh', 'hzh']])
   $('#' + id).onchange = e => $('#subs').classList.toggle(cls, !e.target.checked);
