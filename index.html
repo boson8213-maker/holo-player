@@ -177,6 +177,21 @@ body.v-list #box:not(.mini){display:none}
 .pu.new{animation:pin .35s}
 @keyframes pin{from{opacity:0;transform:translateY(6px)}}
 body.v-list #ptt{display:none!important}
+/* 直式的播放頁：影片 → PTT 推文 → 標題與按鈕 → 字幕，讓影片和推文同一個畫面看得到（橫式維持原本：影片 → 標題 → 字幕 → 推文） */
+@media (max-width:900px) and (orientation:portrait){
+  body.v-watch .wl{display:flex;flex-direction:column;align-items:stretch;gap:0}
+  body.v-watch .wl>div{display:contents}
+  body.v-watch #stage{order:1}
+  body.v-watch #ptt{order:2;margin-top:12px}
+  body.v-watch #now{order:3}
+  body.v-watch #nowMeta{order:4}
+  body.v-watch #err{order:5}
+  body.v-watch #ctrl{order:6}
+  body.v-watch #subs{order:7;margin-top:4px}
+}
+@media (max-width:719px) and (orientation:portrait){   /* 推文面板高度＝螢幕高度 扣掉 頂欄、影片、底部導覽列，剛好填滿第一屏 */
+  #pttBody{height:200px;height:clamp(130px,calc(100dvh - 132px - (100vw - 28px)*9/16 - 100px - 60px),360px)}
+}
 #btnTr{margin-left:10px;padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px}
 #btnTr.on{border-color:var(--acc);color:var(--acc)}
 #subNow{min-height:104px;padding:16px;display:flex;flex-direction:column;justify-content:center;gap:6px;text-align:center}
