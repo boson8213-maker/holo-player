@@ -112,6 +112,8 @@ main{padding:92px 22px 40px 116px;max-width:1500px;margin:0 auto}
 .count{position:absolute;right:8px;top:8px;padding:5px 12px 4px;border-radius:12px;background:#0b1230b8;backdrop-filter:blur(6px);border:1px solid #ffffff30;text-align:center;line-height:1.2}
 .count small{display:block;font-size:11px;color:#cfd8ff}
 .count b{font-size:18px;font-variant-numeric:tabular-nums;letter-spacing:.5px;white-space:nowrap}
+.ctag{position:absolute;right:8px;top:8px;background:var(--pu);color:#10113a;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px}
+.ctag.l{right:auto;left:8px}
 .dur{position:absolute;right:8px;bottom:8px;background:#000c;font-size:12px;padding:1px 7px;border-radius:6px}
 .tag{position:absolute;left:8px;top:8px;background:var(--acc);color:#001;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px}
 .pg{height:3px;background:var(--line)}.pg i{display:block;height:100%;background:var(--acc)}
@@ -342,6 +344,7 @@ const LS = {
 let videos = LS.get('hs_videos', []), watched = LS.get('hs_watched', {}), prog = LS.get('hs_prog', {});
 let favs = LS.get('hs_fav', []), hist = LS.get('hs_hist', []);
 let chFilter = LS.get('hs_ch', ''), order = LS.get('hs_order', 'new'), hideWatched = LS.get('hs_hide', false), autoMini = LS.get('hs_auto', true);
+let collabOnly = LS.get('hs_collab', false), pFilter = LS.get('hs_partner', '');
 let viewMode = 'list', page = 'home', query = '', pushed = false, hasSubs = new Set();
 const TZ = 'Asia/Taipei';
 const VIEWS = ['home', 'members', 'recent', 'music', 'favorites', 'library', 'history'];
@@ -383,11 +386,11 @@ setInterval(tick, 1000);
 
 const upcoming = () => liveList.filter(v => v.status === 'upcoming' && new Date(v.start) > Date.now() - STALE_MS).sort((a, b) => new Date(a.start) - new Date(b.start));
 const lives = () => liveList.filter(v => v.status === 'live').sort((a, b) => new Date(b.start) - new Date(a.start));
-const hit = v => ((v.title || v.id) + ' ' + (v.ch || '')).toLowerCase().includes(query);
+const hit = v => ((v.title || v.id) + ' ' + (v.ch || '') + ' ' + (v.partners || []).join(' ')).toLowerCase().includes(query);
 
 /* 資料庫清單（頻道篩選、排序、隱藏已看；有搜尋字時也套用） */
 function view(){
-  let a = videos.filter(v => (!query || hit(v)) && !(hideWatched && watched[v.id]) && (!chFilter || v.ch === chFilter));
+  let a = videos.filter(v => (!query || hit(v)) && !(hideWatched && watched[v.id]) && (!chFilter || v.ch === chFilter) && (!collabOnly || v.collab) && (!pFilter || (v.partners || []).includes(pFilter)));
   const cmp = {
     new: (x, y) => (y.upload_date || '').localeCompare(x.upload_date || ''),
     old: (x, y) => (x.upload_date || '').localeCompare(y.upload_date || ''),
@@ -419,8 +422,10 @@ function mkCard(v, kind){
   }
   if (kind === 'arch'){
     if (hasSubs.has(v.id)) th.append(el('span', 'tag', '字幕'));
+    if (v.collab) th.append(el('span', 'ctag', '聯動'));
     if (v.duration_sec) th.append(el('span', 'dur', fmtDur(v.duration_sec)));
   }
+  if (v.collab && kind !== 'arch') th.append(el('span', 'ctag l', '聯動'));
   d.append(th);
   if (kind === 'arch' && prog[v.id] && v.duration_sec && !watched[v.id]){
     const pg = el('div', 'pg'), i = el('i'); i.style.width = Math.min(100, prog[v.id] / v.duration_sec * 100) + '%'; pg.append(i); d.append(pg);
@@ -474,12 +479,13 @@ function mkRow(v, kind){
   const b = el('div', 'rb');
   b.append(el('b', null, (kind === 'arch' && watched[v.id] ? '✓ ' : '') + (v.title || v.id)));
   const when = kind === 'arch' ? '' : ' · ' + (kind === 'live' ? '開始於 ' : '預計 ') + fmtWhen(v.start);
-  b.append(el('small', null, (v.ch || '—') + when));
+  b.append(el('small', null, (v.ch || '—') + (v.partners && v.partners.length ? ' × ' + v.partners.join('、') : '') + when));
   if (v.summary) b.append(el('p', 'sm', v.summary));
   const st = el('div', 'rs');
   if (kind === 'live'){ const x = el('div', 'badge'); x.append(el('i'), document.createTextNode('LIVE')); st.append(x) }
   else if (kind === 'up'){ const t = el('b'); t.dataset.t = Date.parse(v.start); t.textContent = cd(Math.round((Date.parse(v.start) - Date.now()) / 1000)); st.append(el('small', null, '距離開始'), t) }
-  else { if (v.duration_sec) st.append(el('b', null, fmtDur(v.duration_sec))); if (hasSubs.has(v.id)) st.append(el('span', 'stag', '字幕')) }
+  else { if (v.duration_sec) st.append(el('b', null, fmtDur(v.duration_sec))); if (hasSubs.has(v.id)) st.append(el('span', 'stag', '字幕')); if (v.collab) st.append(el('span', 'stag', '聯動')) }
+  if (v.collab && kind !== 'arch') st.append(el('span', 'stag', '聯動'));
   d.append(th, b, st);
   d.onclick = () => { pushed = true; location.hash = '#v=' + v.id };
   d.onkeydown = e => { if (e.key === 'Enter') d.click() };
@@ -596,6 +602,14 @@ function render(){
     const ss = el('select');
     for (const [val, txt] of [['new', '日期 新→舊'], ['old', '日期 舊→新'], ['title', '標題'], ['dur', '時長']]){ const o = el('option', null, txt); o.value = val; ss.append(o) }
     ss.value = order; ss.onchange = e => { order = e.target.value; LS.set('hs_order', order); render() }; t.append(ss);
+    const ps = [...new Set(videos.flatMap(v => v.partners || []))].sort((x, y) => x.localeCompare(y, 'zh-Hant'));
+    if (pFilter && !ps.includes(pFilter)) pFilter = '';
+    if (ps.length){
+      const cb = el('button', collabOnly || pFilter ? 'on' : '', '只看聯動'); cb.onclick = () => { collabOnly = !(collabOnly || pFilter); if (!collabOnly) pFilter = ''; LS.set('hs_collab', collabOnly); LS.set('hs_partner', pFilter); render() }; t.append(cb);
+      const pf = el('select');
+      for (const [val, txt] of [['', '聯動對象：全部'], ...ps.map(c => [c, c])]){ const o = el('option', null, txt); o.value = val; pf.append(o) }
+      pf.value = pFilter; pf.onchange = e => { pFilter = e.target.value; if (pFilter) collabOnly = true; LS.set('hs_partner', pFilter); LS.set('hs_collab', collabOnly); render() }; t.append(pf);
+    }
     const hb = el('button', hideWatched ? 'on' : '', '隱藏已看'); hb.onclick = () => { hideWatched = !hideWatched; LS.set('hs_hide', hideWatched); render() }; t.append(hb);
     s.querySelector('h2').after(t);
     root.append(s);
@@ -661,7 +675,7 @@ function play(id){
   curId = id; $('#err').textContent = '';
   const v = byId(id);
   $('#now').textContent = v ? (v.title || v.id) : id;
-  $('#nowMeta').textContent = v ? [v.ch, v.upload_date ? fmtDate(v.upload_date) : (v.start ? fmtWhen(v.start) : '')].filter(Boolean).join(' · ') : '';
+  $('#nowMeta').textContent = v ? [v.ch, v.upload_date ? fmtDate(v.upload_date) : (v.start ? fmtWhen(v.start) : ''), v.partners && v.partners.length ? '聯動：' + v.partners.join('、') : ''].filter(Boolean).join(' · ') : '';
   hist = [id, ...hist.filter(x => x !== id)].slice(0, 50); LS.set('hs_hist', hist);
   loadSubs(id); loadPtt(id);
   if (!apiReady){ pending = id; render(); return }
@@ -737,7 +751,7 @@ function parseInput(text){
   text = text.trim(); if (!text) return [];
   try {
     const j = JSON.parse(text);
-    if (Array.isArray(j)) return j.filter(x => x && x.id).map(x => ({ id: x.id, title: x.title, upload_date: x.upload_date, duration_sec: x.duration_sec, ch: x.ch, summary: x.summary, music: x.music }));
+    if (Array.isArray(j)) return j.filter(x => x && x.id).map(x => ({ id: x.id, title: x.title, upload_date: x.upload_date, duration_sec: x.duration_sec, ch: x.ch, summary: x.summary, music: x.music, collab: x.collab, partners: x.partners }));
   } catch {}
   const out = [];
   for (const line of text.split(/\r?\n/)){
