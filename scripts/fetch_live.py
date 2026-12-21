@@ -314,7 +314,15 @@ def main():
     now = datetime.now(TZ)
     pend = read("live.json", {"live": [], "upcoming": []})
     if not full and not due(pend, now):
-        print("沒有需要查詢的直播，略過")   # 不打 API、不寫檔
+        # 還沒到開台前 10 分鐘：不打 YouTube API，但 24 小時內即將開始的場次仍然更新 PTT 推文（只打 PTT）
+        soon = [v for v in pend.get("upcoming", []) if now - timedelta(hours=12) < parse_t(v["start"]) < now + timedelta(hours=24)]
+        if soon:
+            try:
+                update_ptt_live(soon, now)
+            except Exception as e:
+                print("PTT（即將開始）略過：", type(e).__name__, e, file=sys.stderr)
+        else:
+            print("沒有需要查詢的直播，略過")   # 不打 API、不寫檔
         return
     state = read("state.json", {})
     state.setdefault("channels", {})
