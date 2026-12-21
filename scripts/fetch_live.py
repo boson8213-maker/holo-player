@@ -2,7 +2,8 @@
 """多頻道版：更新 live.json（直播中/預約）、streams.json（歷史直播）、news.json（動態新聞）、state.json（快取）。
 頻道清單放在 channels.json：字串（@handle 或 UC 頻道 ID），或 {"handle": "@xxx", "name": "顯示名稱"}。
 環境變數：MODE（full 完整更新｜auto 只在有直播事件時輕量更新）、YT_API_KEY（必填）、CHANNELS（逗號分隔，覆蓋 channels.json）、ONLY_LIVE（預設 1）、
-HOLODEX_KEY（選填，聯動偵測用；沒設就略過）、HOLODEX_PAGES（每頻道每次完整更新往回補幾頁舊影片，每頁 50 支，預設 6）。
+HOLODEX_KEY（選填，聯動偵測用；沒設就略過）、HOLODEX_PAGES（每頻道每次完整更新往回補幾頁舊影片，每頁 50 支，預設 6）、
+CHAT_MAX（每次完整更新最多抓幾支存檔的成員留言，預設 100；需要 HOLODEX_KEY）。
 
 streams.json 每支影片可有：
   summary  內容摘要，新影片會先留空字串，之後手動（或請人）填；腳本不會覆蓋已存在的內容。
@@ -34,6 +35,8 @@ PTT_UA = "Mozilla/5.0 (compatible; holo-stream-hub; personal use)"
 HDX_KEY = os.environ.get("HOLODEX_KEY", "")
 HDX_API = "https://holodex.net/api/v2/videos"
 HDX_PAGE = 50
+HDX_ROOT = "https://holodex.net/api/v2"
+CHAT_MAX = int(os.environ.get("CHAT_MAX", "100"))
 HDX_PAGES = int(os.environ.get("HOLODEX_PAGES", "6"))
 jdump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 # 與網頁 index.html 裡的 MUSIC_RE 保持一致
@@ -364,6 +367,71 @@ def update_collab(m, state, chids):   # m：影片 ID -> 影片（存檔與直�
     print(f"Holodex：查 {pages} 頁，聯動標記更新 {n} 支")
 
 
+def hdx_get(path, **q):
+    time.sleep(0.6)
+    req = urllib.request.Request(HDX_ROOT + path + "?" + urllib.parse.urlencode(q),
+                                 headers={"X-APIKEY": HDX_KEY, "User-Agent": PTT_UA})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)
+
+
+def holo_ids(state, now):
+    """Hololive 成員的頻道 ID 名單，一天更新一次，存在 state["holo"]。"""
+    today = now.strftime("%Y%m%d")
+    c = state.get("holo") or {}
+    if c.get("date") != today:
+        ids, offset = [], 0
+        while True:
+            page = hdx_get("/channels", type="vtuber", org="Hololive", limit=100, offset=offset)
+            ids += [x["id"] for x in page]
+            if len(page) < 100:
+                break
+            offset += 100
+        c = state["holo"] = {"date": today, "ids": sorted(ids)}
+    return set(c["ids"])
+
+
+def update_chat(m, state, chids, now):
+    """存檔的成員留言（Holodex）：chat/<影片ID>.json = [[影片秒數, 名稱, 內文, 是否頻道主 0/1], ...]
+    負的秒數是開台前待機室的留言。新的存檔優先，一次最多 CHAT_MAX 支；結束不到 48 小時的下次會再抓一次。"""
+    if not HDX_KEY:
+        return
+    done = state.setdefault("chat", {})
+    ended = lambda x: parse_t(x["start"]) + timedelta(seconds=x.get("duration_sec", 0))
+    todo = sorted((x for x in m.values() if x.get("start") and x["id"] not in done
+                   and x.get("ch") in chids and ended(x) < now - timedelta(hours=3)),
+                  key=lambda x: x["start"], reverse=True)[:CHAT_MAX]
+    if not todo:
+        return
+    holo = holo_ids(state, now)
+    os.makedirs(P("chat"), exist_ok=True)
+    n = 0
+    for x in todo:
+        owner = chids[x["ch"]]
+        try:
+            msgs = hdx_get(f"/videos/{x['id']}/chats", lang="en", verified=1, vtuber=1, moderator=0, limit=100000)
+        except urllib.error.HTTPError as e:
+            print(f"成員留言：Holodex 錯誤 {e.code}（{x['id']}）", file=sys.stderr)
+            if e.code in (401, 403, 429):
+                break
+            continue
+        except Exception as e:
+            print("成員留言略過：", type(e).__name__, e, file=sys.stderr)
+            continue
+        rows = sorted(([int(float(c["video_offset"])), c.get("name", ""), c.get("message", ""),
+                        int(c.get("channel_id") == owner)]
+                       for c in msgs
+                       if (c.get("channel_id") in holo or c.get("channel_id") == owner)
+                       and not c.get("is_tl") and c.get("video_offset") is not None),
+                      key=lambda r: r[0])
+        if rows:
+            write(f"chat/{x['id']}.json", jdump(rows) + "\n")
+            n += 1
+        if ended(x) < now - timedelta(hours=48):
+            done[x["id"]] = len(rows)
+    print(f"成員留言：查 {len(todo)} 支，{n} 支有留言")
+
+
 def news_item(kind, v, ch, now):
     t = v["title"]
     head = {"upcoming": "預約新直播", "live": "開播", "ended": "直播結束，存檔上架", "upload": "新影片上架"}[kind]
@@ -470,6 +538,10 @@ def main():
             update_collab({**m, **{r["id"]: r for r in live + upcoming}}, state, chids)
         except Exception as e:
             print("聯動偵測略過：", type(e).__name__, e, file=sys.stderr)
+        try:
+            update_chat(m, state, chids, now)
+        except Exception as e:
+            print("成員留言略過：", type(e).__name__, e, file=sys.stderr)
     live.sort(key=lambda v: v["start"], reverse=True)
     upcoming.sort(key=lambda v: v["start"])
     hist = sorted(m.values(), key=lambda v: (v.get("upload_date", ""), v["id"]), reverse=True)
