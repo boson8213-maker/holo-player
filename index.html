@@ -625,7 +625,19 @@ $('#q').oninput = e => {
 /* ---- 路由：清單頁 / 播放頁（用網址 # 切換，手機返回鍵可回清單） ---- */
 let theater = LS.get('hs_theater', false);
 const applyBody = () => { document.body.className = 'v-' + viewMode + (theater ? ' theater' : ''); $('#btnTheater').classList.toggle('on', theater) };
-const setTheater = on => { theater = on; LS.set('hs_theater', on); applyBody(); window.scrollTo(0, 0) };
+/* 劇場模式同時進入瀏覽器全螢幕（網址列才會收起來）；iPhone Safari 不支援網頁全螢幕，會自動略過 */
+let fsMine = false;
+const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsCall = (o, a, b) => { const f = o[a] || o[b]; if (!f) return; try { const r = f.call(o); r && r.catch && r.catch(() => {}) } catch {} };
+const setTheater = on => {
+  theater = on; LS.set('hs_theater', on); applyBody(); window.scrollTo(0, 0);
+  if (on) fsCall(document.documentElement, 'requestFullscreen', 'webkitRequestFullscreen');
+  else { fsMine = false; if (fsOn()) fsCall(document, 'exitFullscreen', 'webkitExitFullscreen') }
+};
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => {
+  if (fsOn() === document.documentElement) fsMine = true;
+  else if (!fsOn() && fsMine){ fsMine = false; if (theater) setTheater(false) }   // 在全螢幕裡按 Esc／手勢退出：一起退出劇場模式
+});
 $('#btnTheater').onclick = () => setTheater(!theater);
 $('#exitTheater').onclick = () => setTheater(false);
 addEventListener('keydown', e => { if (e.key === 'Escape' && theater && viewMode === 'watch' && !$('#dlg').open) setTheater(false) });
