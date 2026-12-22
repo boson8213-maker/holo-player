@@ -440,6 +440,236 @@ def update_summary(m, state, now):
     """用 Gemini 看 YouTube 影片，替沒有 summary 的直播存檔寫摘要（新的優先；含歌回／MV；長片降低取樣率）。"""
     if not GEMINI_KEY:
         return
+    if not (GEMINI_KEY.isascii() and GEMINI_KEY.strip().isprintable() and " " not in GEMINI_KEY.strip()):
+        print("摘要：GEMINI_API_KEY 內容不是有效的金鑰（含中文或空白），請重新貼上", file=sys.stderr)
+        return
+    fail = state.setdefault("summary_fail", {})   # 影片 ID -> 失敗次數，滿 3 次就不再試
+    todo = sorted((x for x in m.values() if x.get("start") and not x.get("summary") and x.get("duration_sec", 0) > 0 and fail.get(x["id"], 0) < 3
+                   and parse_t(x["start"]) + timedelta(seconds=x["duration_sec"]) < now - timedelta(hours=3)),
+                  key=lambda x: x["start"], reverse=True)
+    used = n = tried = 0
+    for x in todo:
+        if tried >= SUMMARY_MAX:
+            break
+        if used and used + x["duration_sec"] > SUMMARY_HOURS * 3600:   # 每輪影片總時數上限（超長片單獨跑一輪）
+            continue
+        used += x["duration_sec"]
+        tried += 1
+        video = {"file_data": {"file_uri": "https://www.youtube.com/watch?v=" + x["id"]}}
+        if x["duration_sec"] > 2 * 3600:   # 長片每 10 秒取一格畫面，避免超出單次上限
+            video["video_metadata"] = {"fps": 0.1}
+        body = {"contents": [{"parts": [
+                    video,
+                    {"text": "請用繁體中文寫這場直播的內容摘要，2 到 3 句、120 字以內。只寫影片中確實出現的內容，直接輸出摘要。標題：" + x["title"]}]}],
+                "generationConfig": {"mediaResolution": "MEDIA_RESOLUTION_LOW"}}   # 低解析度比較省 token
+        req = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+            data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY.strip()})
+        try:
+            for wait in (30, 90, None):   # 503 忙線：等一下再試，共 3 次
+                try:
+                    with urllib.request.urlopen(req, timeout=600) as r:
+                        j = json.load(r)
+                    break
+                except urllib.error.HTTPError as e:
+                    if e.code != 503 or wait is None:
+                        raise
+                    time.sleep(wait)
+            text = "".join(p.get("text", "") for p in j["candidates"][0]["content"]["parts"] if not p.get("thought")).strip()
+            if not text:
+                raise ValueError("空白回應")
+        except urllib.error.HTTPError as e:
+            print(f"摘要：Gemini 錯誤 {e.code}（{x['id']}）{e.read().decode('utf-8', 'replace')[:200]}", file=sys.stderr)
+            if e.code != 400:          # 額度、金鑰、模型名稱、伺服器問題：下次再試
+                break
+            fail[x["id"]] = fail.get(x["id"], 0) + 1
+            continue
+        except Exception as e:
+            print("摘要略過：", type(e).__name__, e, file=sys.stderr)
+            fail[x["id"]] = fail.get(x["id"], 0) + 1
+            continue
+        x["summary"] = text
+        n += 1
+    print(f"摘要：新增 {n} live:
+        return
+    os.makedirs(P("ptt"), exist_ok=True)
+    cache = {}
+    for v in live:
+        start = parse_t(v["start"])
+        try:
+            lim = (now - start).total_seconds() + 300
+            out, src = ptt_collect(start, lim, ptt_cands(start), cache)
+            if not out and v.get("status") == "upcoming":   # 這場對應的串還沒開：先顯示最新的一串，之後對應的串開了會自動換過去
+                out, src = ptt_collect(start, lim, ptt_latest(now), cache)
+        except Exception as e:
+            print("PTT（直播中）暫停：", type(e).__name__, e, file=sys.stderr)
+            return
+        if out:
+            write(f"ptt/{v['id']}.json", jdump({"src": src, "p": out}) + "\n")
+    print(f"PTT（直播中／即將開始）：檢查 {len(live)} 場")
+
+
+def update_ptt(m, state, now):
+    """為已結束超過 3 小時的存檔，產生 ptt/<影片ID>.json：{"src":[串網址], "p":[[影片秒數, 推噓箭頭, 內文, 帳號ID, "月/日 時:分"], ...]}"""
+    if state.get("ptt_ver") != PTT_VER:   # 格式更新：已處理清單作廢，重新慢慢補
+        state["ptt"] = {}
+        state["ptt_ver"] = PTT_VER
+    done = state.setdefault("ptt", {})
+    todo = sorted((x for x in m.values() if x.get("start") and x["id"] not in done
+                   and parse_t(x["start"]) + timedelta(seconds=x.get("duration_sec", 0)) < now - timedelta(hours=3)),
+                  key=lambda x: x["start"], reverse=True)
+    cache, n = {}, 0
+    os.makedirs(P("ptt"), exist_ok=True)
+    for x in todo:
+        start = parse_t(x["start"])
+        span = x.get("duration_sec", 0)
+        cands = ptt_cands(start)
+        if len(set(cache) | {d for d, _ in cands}) > PTT_MAX_DAYS:
+            continue                    # 這輪額度用完，留給下一輪
+        try:
+            picked, src = ptt_collect(start, span + 300, cands, cache)   # 開台前全留、到結束後 5 分鐘為止
+        except Exception as e:
+            print("PTT 暫停：", type(e).__name__, e, file=sys.stderr)
+            break
+        if picked:
+            write(f"ptt/{x['id']}.json", jdump({"src": src, "p": picked}) + "\n")
+        done[x["id"]] = len(picked)
+        n += 1
+    print(f"PTT：處理 {n} 支")
+
+
+def hdx_page(chid, offset):
+    """Holodex：某頻道的影片（新→舊）一頁，附 mentions（簡介提到的頻道）。"""
+    time.sleep(0.4)
+    q = urllib.parse.urlencode({"channel_id": chid, "include": "mentions", "limit": HDX_PAGE, "offset": offset,
+                                "sort": "available_at", "order": "desc"})
+    req = urllib.request.Request(HDX_API + "?" + q, headers={"X-APIKEY": HDX_KEY, "User-Agent": PTT_UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        j = json.load(r)
+    return j if isinstance(j, list) else j.get("items", [])
+
+
+def apply_collab(m, chid, vids):
+    """把 Holodex 的 mentions 寫進影片（streams.json 的存檔，以及 live.json 的直播中／預約）：有提到其他 vtuber 頻道＝聯動。回傳有更新的支數。"""
+    n = 0
+    for v in vids:
+        x = m.get(v.get("id"))
+        if not x:
+            continue
+        ps = []
+        for c in v.get("mentions") or []:
+            if c.get("id") != chid and c.get("type") != "subber" and c.get("name") and c["name"] not in ps:
+                ps.append(c["name"])
+        if ps:
+            if not x.get("collab") or x.get("partners") != ps:
+                x["collab"], x["partners"] = True, ps
+                n += 1
+        elif x.pop("collab", None) is not None:
+            x.pop("partners", None)
+            n += 1
+    return n
+
+
+def update_collab(m, state, chids):   # m：影片 ID -> 影片（存檔與直播／預約都放進來）
+    """每個頻道每次：先刷新最新一頁（新影片、剛改過的簡介），再從上次的進度往回補 HDX_PAGES 頁舊影片。
+    進度存在 state["hdx"][頻道ID]（-1＝已補完）。Holodex 出錯只略過，不影響其他更新。"""
+    if not HDX_KEY:
+        print("Holodex：沒有 HOLODEX_KEY，略過聯動偵測")
+        return
+    cur = state.setdefault("hdx", {})
+    n = pages = 0
+    for chid in chids.values():
+        off = cur.get(chid, HDX_PAGE)
+        try:
+            vids = hdx_page(chid, 0); pages += 1
+            n += apply_collab(m, chid, vids)
+            if len(vids) < HDX_PAGE:
+                off = -1
+            for _ in range(HDX_PAGES):
+                if off < 0:
+                    break
+                vids = hdx_page(chid, off); pages += 1
+                n += apply_collab(m, chid, vids)
+                off = off + HDX_PAGE if len(vids) >= HDX_PAGE else -1
+            cur[chid] = off
+        except urllib.error.HTTPError as e:
+            print(f"Holodex 錯誤 {e.code}，這個頻道略過", file=sys.stderr)
+            if e.code in (401, 403):   # 金鑰有問題：不用繼續打
+                break
+        except Exception as e:
+            print("Holodex 略過：", type(e).__name__, e, file=sys.stderr)
+    print(f"Holodex：查 {pages} 頁，聯動標記更新 {n} 支")
+
+
+def hdx_get(path, **q):
+    time.sleep(0.6)
+    req = urllib.request.Request(HDX_ROOT + path + "?" + urllib.parse.urlencode(q),
+                                 headers={"X-APIKEY": HDX_KEY, "User-Agent": PTT_UA})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)
+
+
+def holo_ids(state, now):
+    """Hololive 成員的頻道 ID 名單，一天更新一次，存在 state["holo"]。"""
+    today = now.strftime("%Y%m%d")
+    c = state.get("holo") or {}
+    if c.get("date") != today:
+        ids, offset = [], 0
+        while True:
+            page = hdx_get("/channels", type="vtuber", org="Hololive", limit=100, offset=offset)
+            ids += [x["id"] for x in page]
+            if len(page) < 100:
+                break
+            offset += 100
+        c = state["holo"] = {"date": today, "ids": sorted(ids)}
+    return set(c["ids"])
+
+
+def update_chat(m, state, chids, now):
+    """存檔的成員留言（Holodex）：chat/<影片ID>.json = [[影片秒數, 名稱, 內文, 是否頻道主 0/1], ...]
+    負的秒數是開台前待機室的留言。新的存檔優先，一次最多 CHAT_MAX 支；結束不到 48 小時的下次會再抓一次。"""
+    if not HDX_KEY:
+        return
+    done = state.setdefault("chat", {})
+    ended = lambda x: parse_t(x["start"]) + timedelta(seconds=x.get("duration_sec", 0))
+    todo = sorted((x for x in m.values() if x.get("start") and x["id"] not in done
+                   and x.get("ch") in chids and ended(x) < now - timedelta(hours=3)),
+                  key=lambda x: x["start"], reverse=True)[:CHAT_MAX]
+    if not todo:
+        return
+    holo = holo_ids(state, now)
+    os.makedirs(P("chat"), exist_ok=True)
+    n = 0
+    for x in todo:
+        owner = chids[x["ch"]]
+        try:
+            msgs = hdx_get(f"/videos/{x['id']}/chats", lang="en", verified=1, vtuber=1, moderator=0, limit=100000)
+        except urllib.error.HTTPError as e:
+            print(f"成員留言：Holodex 錯誤 {e.code}（{x['id']}）", file=sys.stderr)
+            if e.code in (401, 403, 429):
+                break
+            continue
+        except Exception as e:
+            print("成員留言略過：", type(e).__name__, e, file=sys.stderr)
+            continue
+        rows = sorted(([int(float(c["video_offset"])), c.get("name", ""), c.get("message", ""),
+                        int(c.get("channel_id") == owner)]
+                       for c in msgs
+                       if (c.get("channel_id") in holo or c.get("channel_id") == owner)
+                       and not c.get("is_tl") and c.get("video_offset") is not None),
+                      key=lambda r: r[0])
+        if rows:
+            write(f"chat/{x['id']}.json", jdump(rows) + "\n")
+            n += 1
+        if ended(x) < now - timedelta(hours=48):
+            done[x["id"]] = len(rows)
+    print(f"成員留言：查 {len(todo)} 支，{n} 支有留言")
+
+
+def update_summary(m, state, now):
+    """用 Gemini 看 YouTube 影片，替沒有 summary 的直播存檔寫摘要（新的優先；含歌回／MV；長片降低取樣率）。"""
+    if not GEMINI_KEY:
+        return
     fail = state.setdefault("summary_fail", {})   # 影片 ID -> 失敗次數，滿 3 次就不再試
     todo = sorted((x for x in m.values() if x.get("start") and not x.get("summary") and x.get("duration_sec", 0) > 0 and fail.get(x["id"], 0) < 3
                    and parse_t(x["start"]) + timedelta(seconds=x["duration_sec"]) < now - timedelta(hours=3)),
