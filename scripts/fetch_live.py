@@ -9,7 +9,7 @@ streams.json 每支影片可有：
   summary  內容摘要，新影片會先留空字串，之後手動（或請人）填；腳本不會覆蓋已存在的內容。
   music    true＝音樂（歌枠／翻唱／MV 等）。新影片依「YouTube 分類是音樂」或標題關鍵字自動判斷；手動改成 true/false 會被保留。
   collab   true＝聯動（Holodex 偵測到簡介提到其他成員頻道）；partners 是對方的頻道名稱清單。非聯動就不寫這兩個欄位。
-members.json 是頻道名稱與頭像網址（完整更新時產生），網頁用來顯示頻道頭像。
+members.json 是頻道名稱與頭像網址（完整更新時更新），網頁用來顯示頻道頭像；手動加的 ja（日文名）、zh（中文名）、alias（帳號名）會保留。
 ptt/<影片ID>.json 是該場直播對應的那一串（依開台日期與日間/晚間）的 PTT 推文，含帳號 ID 與實際時間。直播中與 24 小時內即將開始的場次每次執行都更新；結束存檔則只在完整更新時補最終版（一次最多 3 天份）。
 news.json 由腳本自動新增（預約、開播、結束存檔、新投稿），最新的在最前面，最多保留 NEWS_MAX 則；手動加的項目也會保留。
 """
@@ -582,6 +582,16 @@ def translate_chat(m):
     print(f"翻譯：{n} 支")
 
 
+def merge_members(old, new):
+    """更新頭像時保留手動填的欄位（ja、zh、alias 等）；手動加、不在 channels.json 的成員也保留。"""
+    prev = {x["name"]: x for x in old if isinstance(x, dict) and x.get("name")} if isinstance(old, list) else {}
+    out = []
+    for x in new:
+        o = prev.pop(x["name"], {})
+        out.append({**o, **x, "avatar": x.get("avatar") or o.get("avatar", "")})
+    return out + list(prev.values())
+
+
 def news_item(kind, v, ch, now):
     t = v["title"]
     head = {"upcoming": "預約新直播", "live": "開播", "ended": "直播結束，存檔上架", "upload": "新影片上架"}[kind]
@@ -721,6 +731,7 @@ def main():
             write("news.json", json.dumps(news, ensure_ascii=False, indent=1) + "\n")
 
     if members:
+        members = merge_members(read("members.json", []), members)
         write("members.json", json.dumps(members, ensure_ascii=False, indent=1) + "\n")
 
     try:                                 # 直播中＋24 小時內即將開始：不分完整／輕量模式，每次都更新推文（串還沒開就什麼都不寫）
