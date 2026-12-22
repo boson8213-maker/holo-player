@@ -36,6 +36,9 @@ HDX_KEY = os.environ.get("HOLODEX_KEY", "")
 HDX_API = "https://holodex.net/api/v2/videos"
 HDX_PAGE = 50
 HDX_ROOT = "https://holodex.net/api/v2"
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.7-flash"
+SUMMARY_MAX = int(os.environ.get("SUMMARY_MAX") or "2")
 CHAT_MAX = int(os.environ.get("CHAT_MAX", "100"))
 HDX_PAGES = int(os.environ.get("HOLODEX_PAGES", "6"))
 jdump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
@@ -432,6 +435,51 @@ def update_chat(m, state, chids, now):
     print(f"成員留言：查 {len(todo)} 支，{n} 支有留言")
 
 
+def update_summary(m, state, now):
+    """用 Gemini 看 YouTube 影片，替沒有 summary 的直播存檔寫摘要（新的優先；歌回／MV 與超過 3 小時的略過）。"""
+    if not GEMINI_KEY:
+        return
+    fail = state.setdefault("summary_fail", {})   # 影片 ID -> 失敗次數，滿 3 次就不再試
+    todo = sorted((x for x in m.values() if x.get("start") and not x.get("summary") and not x.get("music")
+                   and 0 < x.get("duration_sec", 0) <= 3 * 3600 and fail.get(x["id"], 0) < 3
+                   and parse_t(x["start"]) + timedelta(seconds=x["duration_sec"]) < now - timedelta(hours=3)),
+                  key=lambda x: x["start"], reverse=True)
+    used = n = tried = 0
+    for x in todo:
+        if tried >= SUMMARY_MAX:
+            break
+        if used + x["duration_sec"] > 4 * 3600:   # 每輪最多 4 小時影片（一天兩輪，配合免費額度 8 小時）
+            continue
+        used += x["duration_sec"]
+        tried += 1
+        body = {"contents": [{"parts": [
+                    {"file_data": {"file_uri": "https://www.youtube.com/watch?v=" + x["id"]}},
+                    {"text": "請用繁體中文寫這場直播的內容摘要，2 到 3 句、120 字以內。只寫影片中確實出現的內容，直接輸出摘要。標題：" + x["title"]}]}],
+                "generationConfig": {"mediaResolution": "MEDIA_RESOLUTION_LOW"}}   # 低解析度比較省 token
+        req = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+            data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY})
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                j = json.load(r)
+            text = "".join(p.get("text", "") for p in j["candidates"][0]["content"]["parts"] if not p.get("thought")).strip()
+            if not text:
+                raise ValueError("空白回應")
+        except urllib.error.HTTPError as e:
+            print(f"摘要：Gemini 錯誤 {e.code}（{x['id']}）{e.read().decode('utf-8', 'replace')[:200]}", file=sys.stderr)
+            if e.code != 400:          # 額度、金鑰、模型名稱、伺服器問題：下次再試
+                break
+            fail[x["id"]] = fail.get(x["id"], 0) + 1
+            continue
+        except Exception as e:
+            print("摘要略過：", type(e).__name__, e, file=sys.stderr)
+            fail[x["id"]] = fail.get(x["id"], 0) + 1
+            continue
+        x["summary"] = text
+        n += 1
+    print(f"摘要：新增 {n} 支")
+
+
 def news_item(kind, v, ch, now):
     t = v["title"]
     head = {"upcoming": "預約新直播", "live": "開播", "ended": "直播結束，存檔上架", "upload": "新影片上架"}[kind]
@@ -542,6 +590,10 @@ def main():
             update_chat(m, state, chids, now)
         except Exception as e:
             print("成員留言略過：", type(e).__name__, e, file=sys.stderr)
+        try:
+            update_summary(m, state, now)
+        except Exception as e:
+            print("摘要略過：", type(e).__name__, e, file=sys.stderr)
     live.sort(key=lambda v: v["start"], reverse=True)
     upcoming.sort(key=lambda v: v["start"])
     hist = sorted(m.values(), key=lambda v: (v.get("upload_date", ""), v["id"]), reverse=True)
