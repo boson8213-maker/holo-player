@@ -39,6 +39,7 @@ HDX_ROOT = "https://holodex.net/api/v2"
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.7-flash"
 SUMMARY_MAX = int(os.environ.get("SUMMARY_MAX") or "2")
+SUMMARY_HOURS = float(os.environ.get("SUMMARY_HOURS") or "4")
 CHAT_MAX = int(os.environ.get("CHAT_MAX", "100"))
 HDX_PAGES = int(os.environ.get("HOLODEX_PAGES", "6"))
 jdump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
@@ -436,24 +437,26 @@ def update_chat(m, state, chids, now):
 
 
 def update_summary(m, state, now):
-    """用 Gemini 看 YouTube 影片，替沒有 summary 的直播存檔寫摘要（新的優先；歌回／MV 與超過 3 小時的略過）。"""
+    """用 Gemini 看 YouTube 影片，替沒有 summary 的直播存檔寫摘要（新的優先；含歌回／MV；長片降低取樣率）。"""
     if not GEMINI_KEY:
         return
     fail = state.setdefault("summary_fail", {})   # 影片 ID -> 失敗次數，滿 3 次就不再試
-    todo = sorted((x for x in m.values() if x.get("start") and not x.get("summary") and not x.get("music")
-                   and 0 < x.get("duration_sec", 0) <= 3 * 3600 and fail.get(x["id"], 0) < 3
+    todo = sorted((x for x in m.values() if x.get("start") and not x.get("summary") and x.get("duration_sec", 0) > 0 and fail.get(x["id"], 0) < 3
                    and parse_t(x["start"]) + timedelta(seconds=x["duration_sec"]) < now - timedelta(hours=3)),
                   key=lambda x: x["start"], reverse=True)
     used = n = tried = 0
     for x in todo:
         if tried >= SUMMARY_MAX:
             break
-        if used + x["duration_sec"] > 4 * 3600:   # 每輪最多 4 小時影片（一天兩輪，配合免費額度 8 小時）
+        if used and used + x["duration_sec"] > SUMMARY_HOURS * 3600:   # 每輪影片總時數上限（超長片單獨跑一輪）
             continue
         used += x["duration_sec"]
         tried += 1
+        video = {"file_data": {"file_uri": "https://www.youtube.com/watch?v=" + x["id"]}}
+        if x["duration_sec"] > 2 * 3600:   # 長片每 10 秒取一格畫面，避免超出單次上限
+            video["video_metadata"] = {"fps": 0.1}
         body = {"contents": [{"parts": [
-                    {"file_data": {"file_uri": "https://www.youtube.com/watch?v=" + x["id"]}},
+                    video,
                     {"text": "請用繁體中文寫這場直播的內容摘要，2 到 3 句、120 字以內。只寫影片中確實出現的內容，直接輸出摘要。標題：" + x["title"]}]}],
                 "generationConfig": {"mediaResolution": "MEDIA_RESOLUTION_LOW"}}   # 低解析度比較省 token
         req = urllib.request.Request(
