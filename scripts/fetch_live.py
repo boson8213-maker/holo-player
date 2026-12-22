@@ -38,6 +38,7 @@ HDX_PAGE = 50
 HDX_ROOT = "https://holodex.net/api/v2"
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.7-flash"
+TRANSLATE_MAX = int(os.environ.get("TRANSLATE_MAX") or "5")
 SUMMARY_MAX = int(os.environ.get("SUMMARY_MAX") or "2")
 SUMMARY_HOURS = float(os.environ.get("SUMMARY_HOURS") or "4")
 CHAT_MAX = int(os.environ.get("CHAT_MAX", "100"))
@@ -499,6 +500,55 @@ def update_summary(m, state, now):
     print(f"摘要：新增 {n} 支")
 
 
+def translate_chat():
+    """把 chat/*.json 的成員留言翻成繁中，存在每列第 5 欄。新改動的檔案優先，每輪最多 TRANSLATE_MAX 支。"""
+    key = GEMINI_KEY.strip()
+    if not key or not key.isascii() or not os.path.isdir(P("chat")):
+        return
+    files = []
+    for f in os.listdir(P("chat")):
+        if f.endswith(".json"):
+            with open(P("chat/" + f), encoding="utf-8") as fh:
+                rows = json.load(fh)
+            if any(len(r) < 5 for r in rows):
+                files.append((os.path.getmtime(P("chat/" + f)), f, rows))
+    n = 0
+    for _, f, rows in sorted(files, reverse=True)[:TRANSLATE_MAX]:
+        todo = [r for r in rows if len(r) < 5]
+        try:
+            for i in range(0, len(todo), 100):
+                part = todo[i:i + 100]
+                body = {"contents": [{"parts": [{"text":
+                            "把下列 Hololive 成員在直播聊天室的留言翻成台灣繁體中文。回傳 JSON 字串陣列，數量與順序和輸入完全相同；"
+                            "表情代碼（如 :_abc:）原樣保留；本來就是中文或只有符號的照原文。\n" + json.dumps([r[2] for r in part], ensure_ascii=False)}]}],
+                        "generationConfig": {"responseMimeType": "application/json"}}
+                for model in (GEMINI_MODEL, "gemini-3.5-flash"):
+                    req = urllib.request.Request(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                        data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": key})
+                    try:
+                        with urllib.request.urlopen(req, timeout=300) as r:
+                            j = json.load(r)
+                        break
+                    except urllib.error.HTTPError as e:
+                        if e.code != 503 or model == "gemini-3.5-flash":
+                            raise
+                out = json.loads("".join(p.get("text", "") for p in j["candidates"][0]["content"]["parts"] if not p.get("thought")))
+                if len(out) != len(part):
+                    raise ValueError("翻譯數量不符")
+                for row, zh in zip(part, out):
+                    row.append(str(zh))
+                time.sleep(5)
+        except Exception as e:
+            print("翻譯略過：", f, type(e).__name__, e, file=sys.stderr)
+            if getattr(e, "code", None) in (401, 403, 429):
+                break
+        if any(len(r) == 5 for r in todo):   # 做到一半也先存，下次補剩下的
+            write("chat/" + f, jdump(rows) + "\n")
+            n += 1
+    print(f"翻譯：{n} 支")
+
+
 def news_item(kind, v, ch, now):
     t = v["title"]
     head = {"upcoming": "預約新直播", "live": "開播", "ended": "直播結束，存檔上架", "upload": "新影片上架"}[kind]
@@ -609,6 +659,10 @@ def main():
             update_chat(m, state, chids, now)
         except Exception as e:
             print("成員留言略過：", type(e).__name__, e, file=sys.stderr)
+        try:
+            translate_chat()
+        except Exception as e:
+            print("翻譯略過：", type(e).__name__, e, file=sys.stderr)
         try:
             update_summary(m, state, now)
         except Exception as e:
