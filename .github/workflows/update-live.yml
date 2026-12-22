@@ -18,6 +18,9 @@ jobs:
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
           HOLODEX_KEY: ${{ secrets.HOLODEX_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          SUMMARY_MAX: ${{ vars.SUMMARY_MAX || '2' }}
           HOLODEX_PAGES: ${{ vars.HOLODEX_PAGES || '6' }}
           CHAT_MAX: ${{ vars.CHAT_MAX || '100' }}
           MODE: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '0 10,22 * * *') && 'full' || 'auto' }}
