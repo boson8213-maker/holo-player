@@ -861,15 +861,15 @@ setInterval(async () => {   // 直播中：每分鐘重讀一次推文檔，有�
   pttData = j.p; setPttInfo(j); layoutChat(); syncPtt(first);
 }, 60000);
 /* ---- 成員留言（chat/<影片ID>.json，[秒數, 名稱, 內文, 是否頻道主]；依播放時間同步，點一下跳到該時間） ---- */
-let memData = [], memIdx = -1;
+let memData = [];
 async function loadMem(id){
-  memData = []; memIdx = -1; $('#memBody').textContent = ''; layoutChat();
+  memData = []; $('#memBody').textContent = ''; layoutChat();
   try {
     const r = await fetch('chat/' + id + '.json', { cache: 'no-cache' });
     if (!r.ok) return;
     const j = await r.json();
     if (id !== curId || !Array.isArray(j)) return;
-    memData = j; layoutChat(); syncMem(true);
+    memData = j; layoutChat(); syncMem();
   } catch {}
 }
 function memRow([sec, name, text, own]){
@@ -878,18 +878,12 @@ function memRow([sec, name, text, own]){
   d.onclick = () => player && player.seekTo && player.seekTo(Math.max(0, sec), true);
   return d;
 }
-function syncMem(force){
+function syncMem(){   // 一次列出整場的成員留言，不跟播放時間
   if (!memData.length) return;
-  let t = 0; try { t = player.getCurrentTime() || 0 } catch {}
-  let n = 0; while (n < memData.length && memData[n][0] <= t) n++;
-  if (n === memIdx && !force) return;
-  const body = $('#memBody'), stick = force || body.scrollHeight - body.scrollTop - body.clientHeight < 40;
-  body.textContent = '';
-  if (!n) body.append(el('div', 'nosub', '這個時間點還沒有成員留言'));
-  for (let i = 0; i < n; i++) body.append(memRow(memData[i]));
-  memIdx = n; if (stick) body.scrollTop = body.scrollHeight;
+  const body = $('#memBody'); body.textContent = '';
+  for (const r of memData) body.append(memRow(r));
+  body.scrollTop = 0;
 }
-setInterval(() => syncMem(false), 500);
 
 /* ---- 聊天室分頁：直播中／即將開始是「YouTube 聊天室｜PTT」，存檔是「成員留言｜PTT」 ---- */
 let chatTab = LS.get('hs_chat', 'yt'), ytChatFor = '';
