@@ -460,7 +460,7 @@ def update_summary(m, state, now):
             video["video_metadata"] = {"fps": 0.1}
         body = {"contents": [{"parts": [
                     video,
-                    {"text": "請用繁體中文寫這場直播的內容摘要，2 到 3 句、120 字以內。只寫影片中確實出現的內容，直接輸出摘要。標題：" + x["title"]}]}],
+                    {"text": "請用繁體中文摘要這場直播。第一行寫 2 到 3 句總結（120 字以內）。之後依內容分章節，最多 12 章，每章一行，格式為「時:分:秒 章節說明」，例如「0:12:30 開始打頭目」。只寫影片中確實出現的內容，時間要是影片中的實際時間點，不要用 Markdown，不要其他文字。標題：" + x["title"]}]}],
                 "generationConfig": {"mediaResolution": "MEDIA_RESOLUTION_LOW"}}   # 低解析度比較省 token
         req = urllib.request.Request(
             f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
