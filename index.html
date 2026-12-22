@@ -167,6 +167,11 @@ body.v-list #box:not(.mini){display:none}
 .rc{display:flex;flex-direction:column;gap:14px;min-width:0}
 #ptt{border:1.5px solid var(--line);border-radius:16px;background:#0e1633;overflow:hidden}
 #pttHead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+#cTabs:not([hidden]){display:inline-flex;flex-wrap:wrap;align-items:center;row-gap:6px}
+.ctab,#dmLabel{white-space:nowrap}
+#pttRight{margin-left:auto;flex:none;display:flex;align-items:center;gap:10px}
+#dmLabel{font-size:13px;color:var(--mute);cursor:pointer}
+#dmLabel input{vertical-align:-2px}
 #pttInfo a,#ytInfo a{color:var(--pu);font-size:12px;margin-left:10px}
 .ctab{padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px;margin-right:6px}
 .ctab.on{border-color:var(--acc);color:var(--acc)}
@@ -256,12 +261,14 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
 .mh small{min-width:4em;color:var(--mute);cursor:pointer}
 .mh .av{width:24px;height:24px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:11px}
 .mh .av img{width:100%;height:100%;object-fit:cover}
-.mh .tag{font-size:11px;padding:0 6px;border-radius:6px;background:#ffd36b;color:#1a1400}
+.mh .tag{position:static;flex:none;font-weight:700;font-size:11px;padding:0 6px;border-radius:6px;background:#ffd36b;color:#1a1400}
 .mtx{margin-top:4px;font-size:14px;line-height:1.55;word-break:break-word}
 #dm{position:absolute;top:8px;right:8px;width:min(62%,340px);z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:4px;max-height:70%;overflow:hidden;justify-content:flex-end;text-align:left}
-#dm .mc{margin:0;background:rgba(10,16,40,.82);color:#fff;font-size:12px;padding:6px 8px}
+#dm .mc{pointer-events:auto;margin:0;background:rgba(10,16,40,.82);color:#fff;font-size:12px;padding:6px 8px}
 #dm .mtx{font-size:13px}
 body.v-list #dm{display:none}
+#box.mini #dm{width:75%;top:4px;right:4px}#box.mini #dm .mtx{font-size:11px}#box.mini #dm .orig,#box.mini #dm .mh{display:none}
+.mtx .orig{display:block;margin-top:2px;font-size:11px;line-height:1.45;color:#9aa5cc}.mc{cursor:pointer}
 </style>
 </head>
 <body>
@@ -305,11 +312,11 @@ body.v-list #dm{display:none}
 <main>
   <div class="wl">
     <div>
-      <div id="stage"><div id="dm"></div>
+      <div id="stage">
         <span>選一支影片開始播放</span>
         <div id="box">
           <div class="mbar" id="mbar"><button id="mbExpand" title="回到大畫面">⤢</button><button id="mbClose" title="關閉子母畫面">✕</button></div>
-          <div id="yt"></div>
+          <div id="yt"></div><div id="dm"></div>
         </div>
       </div>
       <div id="now">—</div>
@@ -320,7 +327,7 @@ body.v-list #dm{display:none}
       <div id="subNow"><div class="ja"></div><div class="zh"></div><div id="subMsg" class="nosub"></div></div>
       <div id="subBody"></div>
     </section>
-      <div id="ctrl"><label><input type="checkbox" id="showDm"> 留言彈幕</label>
+      <div id="ctrl">
         <button id="btnFav"><svg class="i"><use href="#heart"/></svg><span>收藏</span></button>
         <button id="btnAuto" class="on" title="捲到播放器之外時自動縮成小視窗">自動縮小</button>
         <button id="btnTheater" title="隱藏頂欄與導覽列，影片放到最大（Esc 退出）">劇場模式</button>
@@ -328,7 +335,7 @@ body.v-list #dm{display:none}
     </div>
     <div class="rc">
     <section id="ptt" hidden>
-      <div id="pttHead"><span><b id="pttTitle">PTT 推文</b><span id="cTabs" hidden><button class="ctab" data-c="yt">YT 聊天室</button><button class="ctab" data-c="ptt">PTT</button><button class="ctab" data-c="mem">成員留言</button><button class="ctab" data-c="sum">摘要</button></span></span><span><span id="pttInfo"></span><span id="ytInfo" hidden></span></span></div>
+      <div id="pttHead"><span><b id="pttTitle">PTT 推文</b><span id="cTabs" hidden><button class="ctab" data-c="yt">YT 聊天室</button><button class="ctab" data-c="ptt">PTT</button><button class="ctab" data-c="mem">成員留言</button><button class="ctab" data-c="sum">摘要</button></span></span><span id="pttRight"><span id="pttInfo"></span><span id="ytInfo" hidden></span><label id="dmLabel" hidden><input type="checkbox" id="showDm"> 彈幕</label></span></div>
       <div id="memBody" hidden></div>
       <div id="sumBody" hidden></div>
       <div id="pttBody"></div>
@@ -883,26 +890,42 @@ async function loadMem(id){
     if (!r.ok) return;
     const j = await r.json();
     if (id !== curId || !Array.isArray(j)) return;
-    memData = j; layoutChat(); syncMem();
+    await avatarsReady; if (id !== curId) return;
+    memData = j; dmN = 0; layoutChat(); renderMem();
   } catch {}
 }
 const ZH_NAMES = 'ときのそら,Sora,時乃空|ロボ子,Roboco,蘿蔔子|さくらみこ,Miko,櫻巫女|星街すいせい,Suisei,星街彗星|AZKi,AZKi,AZKi|夜空メル,Mel,夜空梅露|アキ・ローゼンタール,Rosenthal,亞綺·羅森塔爾|赤井はあと,Haato,赤井心|白上フブキ,Fubuki,白上吹雪|夏色まつり,Matsuri,夏色祭|湊あくあ,Aqua,湊阿庫婭|紫咲シオン,Shion,紫咲詩音|百鬼あやめ,Ayame,百鬼綾目|癒月ちょこ,Choco,癒月巧可|大空スバル,Subaru,大空昴|大神ミオ,Mio,大神澪|猫又おかゆ,Okayu,貓又小粥|戌神ころね,Korone,戌神沁音|兎田ぺこら,Pekora,兔田佩克拉|不知火フレア,Flare,不知火芙蕾雅|白銀ノエル,Noel,白銀諾艾爾|宝鐘マリン,Marine,寶鐘瑪琳|天音かなた,Kanata,天音彼方|桐生ココ,Coco,桐生可可|角巻わため,Watame,角卷綿芽|常闇トワ,Towa,常闇永遠|姫森ルーナ,Luna,姬森璐娜|雪花ラミィ,Lamy,雪花菈米|桃鈴ねね,Nene,桃鈴音音|獅白ぼたん,Botan,獅白牡丹|尾丸ポルカ,Polka,尾丸波爾卡|ラプラス,La+,拉普拉斯|鷹嶺ルイ,Lui,鷹嶺琉依|博衣こより,Koyori,博衣小夜璃|沙花叉クロヱ,Chloe,沙花叉克蘿耶|風真いろは,Iroha,風真伊呂波|火威青,Ao,火威青|音乃瀬奏,Kanade,音乃瀨奏|一条莉々華,Ririka,一條莉莉華|儒烏風亭らでん,Raden,儒烏風亭螺鈿|轟はじめ,Hajime,轟一'.split('|').map(x => x.split(','));
+/* 名稱比對：忽略 @、Ch.、「- hololive …」、空白與大小寫；日文名相同也算同一人 */
+const normName = n => String(n || '').replace(/\s*[-–—|｜/]\s*(hololive|ホロライブ).*$/i, '').replace(/\bch(\.|annel\b)|チャンネル/gi, '').replace(/[@\s_.・【】\[\]()（）]/g, '').toLowerCase();
+function sameName(a, b){
+  const x = normName(a), y = normName(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const jp = s => (s.match(/[\u3040-\u30ff\u3400-\u9fff]{3,}/g) || []);
+  if (jp(x).some(p => y.includes(p)) && jp(y).some(p => x.includes(p))) return true;
+  const [s, l] = x.length < y.length ? [x, y] : [y, x];
+  return s.length >= 5 && l.includes(s);
+}
 function memWho(name){   // 中文名與頭像；對不到就用原名
   const low = name.toLowerCase();
-  const hit = ZH_NAMES.find(([ja, en]) => name.includes(ja) || new RegExp('(^|[^a-z])' + en.toLowerCase().replace('+', '\\+') + '($|[^a-z])').test(low));
-  const key = Object.keys(avatars).find(k => k === name || (hit && (k.includes(hit[0]) || k.toLowerCase().includes(hit[1].toLowerCase() + ' '))));
-  return { label: hit ? hit[2] : name.replace(/^@/, ''), key: key || name };
+  const hit = ZH_NAMES.find(([ja, en, zh]) => name.includes(ja) || name.includes(zh) || new RegExp('(^|[^a-z])' + en.toLowerCase().replace('+', '\\+') + '($|[^a-z])').test(low));
+  const key = Object.keys(avatars).find(k => k === name || (hit && (k.includes(hit[0]) || k.includes(hit[2]) || k.toLowerCase().includes(hit[1].toLowerCase() + ' '))));
+  const k2 = key || Object.keys(avatars).find(k => sameName(k, name));
+  return { id: hit ? hit[2] : name, label: hit ? hit[2] : name.replace(/^@/, ''), key: k2 || name };
 }
 function memRow([sec, name, text, own, zh]){
-  const who = memWho(name), d = el('div', 'mc' + (own ? ' own' : '')), head = el('div', 'mh');
+  const ch = (byId(curId) || {}).ch, who = memWho(name);
+  if (ch && (memWho(ch).id === who.id || sameName(ch, name))) own = 1;
+  if (own && !avatars[who.key]) who.key = memWho(ch || name).key;   // 頻道主找不到頭像時，改用影片頻道的頭像
+  const d = el('div', 'mc' + (own ? ' own' : '')), head = el('div', 'mh');
   const time = el('small', null, sec < 0 ? '開播前' : mmss(sec)), av = el('span', 'av', initial(who.label));
   av.style.cssText = avStyle(who.key); avatarize(av, who.key);
-  time.onclick = () => player && player.seekTo && player.seekTo(Math.max(0, sec), true);
   head.append(time, av, el('b', null, who.label));
   if (own) head.append(el('span', 'tag', '頻道主'));
   const has = zh && zh !== text, body = el('div', 'mtx', has ? zh : text);
-  if (has){ let orig = false; body.style.cursor = 'pointer'; body.onclick = () => { orig = !orig; body.textContent = orig ? text : zh } }
+  if (has) body.append(el('span', 'orig', text));
   d.append(head, body);
+  d.onclick = e => { e.stopPropagation(); if (player && player.seekTo) player.seekTo(Math.max(0, sec), true) };
   return d;
 }
 let dmOn = LS.get('hs_dm', true);
@@ -917,20 +940,22 @@ function pumpDm(){   // 同時最多 3 張，其餘排隊；每張顯示 5 秒
 function clearDm(){ dmQueue = []; dmShown = 0; $('#dm').textContent = '' }
 $('#showDm').checked = dmOn;
 $('#showDm').onchange = e => { dmOn = e.target.checked; LS.set('hs_dm', dmOn); clearDm() };
-function syncMem(){   // 播到哪裡，卡片才出現到哪裡
+function renderMem(){   // 清單一次列出全部
+  const body = $('#memBody'); body.textContent = '';
+  for (const r of memData) body.append(memRow(r));
+}
+let dmN = 0;
+function syncMem(){   // 彈幕依播放時間
   if (!memData.length) return;
   let t = 0; try { t = player.getCurrentTime() || 0 } catch {}
   let n = 0; while (n < memData.length && memData[n][0] <= t) n++;
-  const body = $('#memBody'), had = body.querySelectorAll('.mc').length;
   const jumped = Math.abs(t - dmT) > 3; dmT = t;
-  if (jumped) clearDm();
-  if (n === had && body.firstChild) return;
-  const stick = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
-  if (n < had || !had) body.textContent = '';
-  for (let i = body.querySelectorAll('.mc').length; i < n; i++) body.append(memRow(memData[i]));
-  if (!jumped && dmOn && n > had) for (let i = had; i < n; i++) if (memData[i][0] >= 0) danmaku(memData[i]);   // 跳轉與開播前留言不彈
-  if (!n) body.append(el('div', 'nosub', '這個時間點還沒有成員留言'));
-  if (stick) body.scrollTop = body.scrollHeight;
+  if (jumped || n < dmN){   // 跳轉後：補上目前時間前 5 秒內的留言（最多 3 張）
+    clearDm();
+    if (dmOn) memData.slice(Math.max(0, n - 3), n).filter(r => r[0] >= 0 && t - r[0] <= 5).forEach(danmaku);
+  }
+  else if (dmOn) for (let i = dmN; i < n; i++) if (memData[i][0] >= 0) danmaku(memData[i]);
+  dmN = n;
 }
 setInterval(syncMem, 500);
 
@@ -961,7 +986,7 @@ function layoutChat(){
     b.hidden = c === 'yt' ? !ok : c === 'mem' ? !hasM : c === 'sum' ? !hasS : !(ok || hasP);
     b.classList.toggle('on', c === tab);
   });
-  $('#memBody').hidden = tab !== 'mem';
+  $('#memBody').hidden = tab !== 'mem'; $('#dmLabel').hidden = tab !== 'mem';
   $('#sumBody').hidden = tab !== 'sum'; renderSum(sum);
   if (hasM) $('.ctab[data-c="mem"]').textContent = '本場 ' + memData.length + ' 則成員留言';
   $('#pttBody').hidden = tab !== 'ptt'; $('#pttInfo').hidden = tab !== 'ptt';
@@ -1092,12 +1117,14 @@ async function loadStreams(){
     videos = [...map.values()]; LS.set('hs_videos', videos); render(); layoutChat();
   } catch {}
 }
+const avatarsReady = fetch('chat/_avatars.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {})
+  .then(j => { for (const k in j) if (!avatars[k]) avatars[k] = j[k] }).catch(() => {});
 async function loadMembers(){
   try {
     const r = await fetch('members.json', { cache: 'no-cache' });
     if (!r.ok) return;
     const j = await r.json();
-    if (Array.isArray(j)){ for (const m of j) if (m && m.name && m.avatar) avatars[m.name] = m.avatar; render() }
+    if (Array.isArray(j)){ for (const m of j) if (m && m.name && m.avatar) avatars[m.name] = m.avatar; render(); if (memData.length) renderMem() }
   } catch {}
 }
 async function loadNews(){
