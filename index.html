@@ -333,6 +333,7 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
     <p id="impMsg" style="color:var(--acc);margin:0 0 8px"></p>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button value="x">取消</button>
+      <button type="button" id="btnExport">匯出字幕</button>
       <button id="ok" value="ok">匯入（合併）</button>
       <button id="clear" value="x" style="color:#ff8a8a">清空全部</button>
     </div>
@@ -792,6 +793,19 @@ $('#file').onchange = async e => {
   $('#impMsg').textContent = msgs.filter(Boolean).join('；'); e.target.value = '';
 };
 $('#ok').onclick = async () => { const m = await importText($('#ta').value); $('#ta').value = ''; $('#impMsg').textContent = m };
+
+$('#btnExport').onclick = async () => {   // 一支影片一個 <影片ID>.json，可直接放進 subs/
+  let n = 0;
+  for (const id of await IDB.keys()){
+    const c = await IDB.get(id); if (!c) continue;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ id, cues: c })], { type: 'application/json' }));
+    a.download = id + '.json'; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000); n++;
+    await new Promise(r => setTimeout(r, 400));
+  }
+  $('#impMsg').textContent = n ? `已匯出 ${n} 個字幕檔` : '這個瀏覽器沒有匯入過字幕';
+};
 
 /* ---- 字幕對照 ---- */
 const IDB = {
