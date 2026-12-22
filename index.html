@@ -255,147 +255,6 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
 <symbol id="home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
-<symbol id="users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 te;right:8px;top:8px;background:var(--pu);color:#10113a;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px}
-.ctag.l{right:auto;left:8px}
-.dur{position:absolute;right:8px;bottom:8px;background:#000c;font-size:12px;padding:1px 7px;border-radius:6px}
-.tag{position:absolute;left:8px;top:8px;background:var(--acc);color:#001;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px}
-.pg{height:3px;background:var(--line)}.pg i{display:block;height:100%;background:var(--acc)}
-.card h3{font-size:15px;font-weight:600;line-height:1.45;padding:10px 12px 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:3.6em;word-break:break-word}
-.card.w h3{color:var(--mute)}
-.who{display:flex;align-items:center;gap:8px;padding:4px 44px 4px 12px;color:#c9d2f7;font-size:14px}
-.who .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.when{padding:0 44px 12px 12px;color:var(--mute);font-size:12px}
-.av,.orb{position:relative;overflow:hidden}
-.av img,.orb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));border:2px solid #ffffff55}
-.vf{width:17px;height:17px;flex:none}
-.fav{position:absolute;right:6px;bottom:6px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:19px;color:var(--mute)}
-.fav:hover{background:#ffffff14}
-.fav.on{color:#ff6b9a}.fav.on svg{fill:#ff6b9a}
-.mem{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 10px;text-align:center}
-.mem .av{width:84px;height:84px;font-size:34px;border-width:3px}
-.mem b{display:flex;align-items:center;gap:6px;max-width:100%}
-.mem small{color:var(--mute)}
-.mem .live{color:#ff8a9c;font-size:12px}
-
-/* ---------- 播放頁 ---------- */
-body.v-watch #pageBody{display:none}
-body.v-watch .wl{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start}
-@media (max-width:900px){body.v-watch .wl{grid-template-columns:1fr}}
-#stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;display:grid;place-items:center;color:var(--mute);font-size:13px}
-#box{position:absolute;inset:0;background:#000;border-radius:16px;overflow:hidden;border:1.5px solid var(--line)}
-#box iframe,#box #yt{width:100%;height:100%;border:0}
-#box.mini{position:fixed;inset:auto;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:min(62vw,340px);height:auto;aspect-ratio:16/9;z-index:50;border-radius:12px;box-shadow:0 8px 30px #000a;border:1.5px solid #4a7dff}
-@media (max-width:719px){#box.mini{bottom:calc(86px + env(safe-area-inset-bottom))}}
-.mbar{display:none;position:absolute;top:0;left:0;right:0;height:30px;z-index:2;background:linear-gradient(#000c,#0000);touch-action:none;cursor:grab;justify-content:flex-end;gap:2px;padding:2px}
-#box.mini .mbar{display:flex}
-.mbar button{background:#0008;border:0;padding:2px 9px;border-radius:6px;color:#fff}
-#now{padding:12px 2px 0;font-weight:700;font-size:18px;line-height:1.4}
-#nowMeta{padding:2px 2px 8px;color:var(--mute);font-size:13px}
-#err{color:#ff8a8a;padding:0 2px 8px;font-size:13px}
-#ctrl{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 12px}
-#ctrl button,#ctrl select{background:#121b3d;border:1px solid var(--line);border-radius:99px;padding:8px 16px}
-#ctrl button:active{background:#1d2a66}
-#ctrl button.on{border-color:var(--acc);color:var(--acc)}
-#btnFav.on{border-color:#ff6b9a;color:#ff6b9a}
-#btnFav svg{vertical-align:-2px;margin-right:4px}
-#btnFav.on svg{fill:#ff6b9a}
-body.v-list #now,body.v-list #nowMeta,body.v-list #err,body.v-list #ctrl,body.v-list #subs,body.v-list #stage>span{display:none!important}
-body.v-list #stage{aspect-ratio:auto;height:0;overflow:visible}
-body.v-list #box:not(.mini){display:none}
-#subs{border:1.5px solid var(--line);border-radius:16px;background:#0e1633;overflow:hidden}
-#subHead{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
-#subHead label{margin-left:12px;color:var(--mute);font-size:13px}
-/* PTT 推文 */
-.rc{display:flex;flex-direction:column;gap:14px;min-width:0}
-#ptt{border:1.5px solid var(--line);border-radius:16px;background:#0e1633;overflow:hidden}
-#pttHead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
-#pttInfo a,#ytInfo a{color:var(--pu);font-size:12px;margin-left:10px}
-.ctab{padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px;margin-right:6px}
-.ctab.on{border-color:var(--acc);color:var(--acc)}
-#pttBody,#memBody{height:320px;overflow-y:auto;padding:6px 0;overscroll-behavior:contain}
-#ytChat{display:block;width:100%;height:320px;border:0;background:#0e1633}
-#ytChat[hidden],#pttBody[hidden],#memBody[hidden],.ctab[hidden]{display:none}
-.mr{cursor:pointer}.mr:hover{background:#1a2650}
-.mr small{min-width:4em}
-.mr.own .ui,.mr.own .tx{color:#ffd36b}
-@media (max-width:900px){#pttBody,#memBody,#ytChat{height:260px}}
-.pu{display:flex;gap:8px;padding:3px 14px;font-size:14px;line-height:1.5}
-.pu .tg{flex:none;width:1.5em;text-align:center;font-weight:700}
-.pu .tg.p{color:#fff}.pu .tg.d{color:#ff6b6b}.pu .tg.n{color:#e6a23c}
-.pu .ui{flex:none;color:var(--pu);font-size:12px;padding-top:2px;max-width:9em;overflow:hidden;text-overflow:ellipsis}
-.pu .tx{flex:1;min-width:0;word-break:break-word}
-.pu small{flex:none;color:var(--mute);font-size:11px;padding-top:3px}
-.pu.new{animation:pin .35s}
-@keyframes pin{from{opacity:0;transform:translateY(6px)}}
-body.v-list #ptt{display:none!important}
-/* 播放頁（窄螢幕）：影片 → 字幕對照 → PTT 推文 → 按鈕；不顯示標題，省下空間 */
-@media (max-width:900px){
-  body.v-watch .wl{display:flex;flex-direction:column;align-items:stretch;gap:0}
-  body.v-watch .wl>div{display:contents}
-  body.v-watch #now,body.v-watch #nowMeta{display:none}
-  body.v-watch #stage{order:1}
-  body.v-watch #err{order:2}
-  body.v-watch #subs{order:3;margin-top:8px}
-  body.v-watch #ptt{order:4;margin-top:8px}
-  body.v-watch #ctrl{order:5;gap:6px;padding:8px 0 0}
-  body.v-watch #ctrl button{padding:5px 12px;font-size:13px}
-}
-@media (max-width:719px) and (orientation:portrait){   /* 推文面板高度＝螢幕高度 扣掉 頂欄、影片、字幕區、底部導覽列 */
-  body.v-watch main{padding-top:118px}
-  #pttBody,#memBody,#ytChat{height:200px;height:clamp(110px,calc(100dvh - 368px - (100vw - 28px)*9/16),360px)}
-}
-#btnTr{margin-left:10px;padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px}
-#btnTr.on{border-color:var(--acc);color:var(--acc)}
-#subNow{min-height:104px;padding:16px;display:flex;flex-direction:column;justify-content:center;gap:6px;text-align:center}
-#subNow .ja{font-size:18px;line-height:1.5}
-#subNow .zh{font-size:17px;line-height:1.5;color:#9fd0ff}
-#subs.tr #subNow{border-bottom:1px solid var(--line)}
-#subBody{display:none}
-#subs.tr #subBody{display:block}
-#subBody{max-height:62vh;overflow-y:auto;position:relative;overscroll-behavior:contain}
-@media (max-width:900px){#subBody{max-height:260px}}
-@media (max-width:900px) and (orientation:portrait){   /* 直式：字幕區縮小一點，讓影片、字幕、推文同一屏 */
-  #subHead{padding:6px 12px}
-  #subNow{min-height:64px;padding:8px 12px;gap:2px}
-  #subNow .ja{font-size:15px;line-height:1.4}
-  #subNow .zh{font-size:14px;line-height:1.4}
-  #subNow .ja:empty,#subNow .zh:empty,#subMsg:empty{display:none}
-  #subMsg.nosub{padding:6px 4px}
-}
-.cue{padding:8px 14px;cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid #1b2552}
-.cue.act{background:#1a2650;border-left-color:var(--acc)}
-.cue .ja{color:var(--fg)}
-.cue .zh{color:#9fd0ff;margin-top:1px}
-.cue small{color:var(--mute);font-size:11px;margin-right:6px}
-.nosub{padding:22px 14px;color:var(--mute);font-size:13px}
-#subs.hja .ja,#subs.hzh .zh{display:none}
-
-/* ---------- 匯入視窗 ---------- */
-dialog{background:#0e1633;color:var(--fg);border:1.5px solid #3a4aa0;border-radius:18px;width:min(92vw,520px);padding:18px}
-dialog::backdrop{background:#050816cc}
-dialog button{background:#1a2552;border:1px solid #34439a;border-radius:10px;padding:8px 14px}
-dialog code{background:#1a2552;padding:1px 6px;border-radius:4px}
-textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;font:13px monospace}
-@media (min-width:901px){#subs+#ctrl{margin-top:8px}}
-/* ---------- 劇場模式：隱藏頂欄與導覽列，影片放到最大；寬螢幕時聊天室／PTT 固定在右側 ---------- */
-#exitTheater{display:none;position:fixed;top:calc(8px + env(safe-area-inset-top));right:12px;z-index:60;padding:6px 16px;border-radius:99px;background:#0b1230d9;border:1px solid #4a7dff;backdrop-filter:blur(8px);font-size:13px;cursor:pointer}
-body.v-watch.theater #exitTheater{display:block}
-body.v-watch.theater header,body.v-watch.theater nav.side,body.v-watch.theater nav.bottom{display:none}
-body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bottom));max-width:none}
-#btnTheater.on{border-color:var(--acc);color:var(--acc)}
-@media (min-width:901px){
-  body.v-watch.theater .wl{grid-template-columns:minmax(0,1fr) 360px}
-  body.v-watch.theater #stage{width:min(100%,calc((100vh - 64px)*16/9));margin:0 auto}
-  body.v-watch.theater .rc{position:sticky;top:48px}
-  body.v-watch.theater #pttBody,body.v-watch.theater #memBody,body.v-watch.theater #ytChat{height:calc(100vh - 120px)}
-}
-</style>
-</head>
-<body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<defs>
-<symbol id="home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
 <symbol id="users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
 <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
 <symbol id="heart" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></symbol>
@@ -444,7 +303,7 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
       <div id="nowMeta"></div>
       <div id="err"></div>
       <section id="subs" hidden>
-      <div id="subHead"><b>字幕對照</b><span><label><input type="checkbox" id="showJa" checked> 日文</label><label><input type="checkbox" id="showZh" checked> 繁中</label><button id="btnTr" title="顯示整支影片的字幕清單">逐字稿</button></span></div>
+      <div id="subHead"><b>字幕對照</b><span><label><input type="checkbox" id="showJa" checked> 日文</label><label><input type="checkbox" id="showZh" checked> 繁中</label><label><input type="checkbox" id="showSubs" checked> 顯示</label><button id="btnTr" title="顯示整支影片的字幕清單">逐字稿</button></span></div>
       <div id="subNow"><div class="ja"></div><div class="zh"></div><div id="subMsg" class="nosub"></div></div>
       <div id="subBody"></div>
     </section>
@@ -456,7 +315,7 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
     </div>
     <div class="rc">
     <section id="ptt" hidden>
-      <div id="pttHead"><span><b id="pttTitle">PTT 推文</b><span id="cTabs" hidden><button class="ctab" data-c="yt">YT 聊天室</button><button class="ctab" data-c="mem">成員留言</button><button class="ctab" data-c="ptt">PTT</button></span></span><span><span id="pttInfo"></span><span id="ytInfo" hidden></span></span></div>
+      <div id="pttHead"><span><b id="pttTitle">PTT 推文</b><span id="cTabs" hidden><button class="ctab" data-c="yt">YT 聊天室</button><button class="ctab" data-c="ptt">PTT</button><button class="ctab" data-c="mem">成員留言</button></span></span><span><span id="pttInfo"></span><span id="ytInfo" hidden></span></span></div>
       <div id="memBody" hidden></div>
       <div id="pttBody"></div>
       <iframe id="ytChat" title="YouTube 聊天室" hidden></iframe>
@@ -736,7 +595,7 @@ function render(){
   } else if (page === 'library'){
     const a = view();
     const s = sec('', 'lib', '資料庫', a, () => 'arch', null);
-    if (!videos.length){ const e = el('div', 'empty'); e.innerHTML = '還沒有清單。等排程產生 <code>streams.json</code>，或按右上角設定圖示「匯入清單」手動貼上。'; s.append(e) }
+    if (!videos.length){ const e = el('div', 'empty'); e.innerHTML = '還沒有清單。等排程產生 <code>streams.json</code>。'; s.append(e) }
     else if (!a.length) s.append(el('div', 'empty', '沒有符合條件的影片'));
     const t = el('div', 'ltools');
     const chs = [...new Set(videos.map(v => v.ch).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'zh-Hant'));
@@ -909,6 +768,7 @@ function parseInput(text){
   return out;
 }
 $('#btnImport').onclick = () => $('#dlg').showModal();
+$('#btnImport').style.display = new URLSearchParams(location.search).has('import') ? '' : 'none';   // 網址加 ?import 才顯示
 async function importText(text){
   text = text.trim(); if (!text) return '';
   let j; try { j = JSON.parse(text) } catch {}
@@ -1032,6 +892,7 @@ function layoutChat(){
     b.classList.toggle('on', c === tab);
   });
   $('#memBody').hidden = tab !== 'mem';
+  if (hasM) $('.ctab[data-c="mem"]').textContent = '本場 ' + new Set(memData.map(r => r[1])).size + ' 位成員留言';
   $('#pttBody').hidden = tab !== 'ptt'; $('#pttInfo').hidden = tab !== 'ptt';
   const yc = $('#ytChat'), yi = $('#ytInfo');
   yc.hidden = !useYt; yi.hidden = !useYt;
@@ -1086,13 +947,18 @@ setInterval(() => syncPtt(false), 500);
 function applyTr(){ $('#subs').classList.toggle('tr', trOn); $('#btnTr').classList.toggle('on', trOn); scrollCue(actIdx, 'auto') }
 $('#btnTr').onclick = () => { trOn = !trOn; LS.set('hs_tr', trOn); applyTr() };
 async function loadSubs(id){
-  const c = await IDB.get(id);
+  let c = null;
+  try {   // 先讀網站上的 subs/<影片ID>.json（所有裝置都看得到），沒有才用本機匯入的
+    const r = await fetch('subs/' + id + '.json', { cache: 'no-cache' });
+    if (r.ok){ const j = await r.json(); c = (Array.isArray(j) ? j.find(x => x.id === id) : j)?.cues || null }
+  } catch {}
+  if (!c) c = await IDB.get(id);
   if (id !== curId) return;
   cues = c || []; cueEls = []; actIdx = -1;
   const body = $('#subBody'); body.textContent = '';
   $('#subs').hidden = false; setNow(-1);
   $('#btnTr').hidden = !cues.length;
-  $('#subMsg').textContent = cues.length ? '' : '這支影片還沒有字幕。用 build_subs.py 產生字幕 JSON，再從右上角設定圖示「匯入清單」匯入。';
+  $('#subMsg').textContent = cues.length ? '' : '這支影片還沒有字幕。';
   applyTr();
   if (!cues.length) return;
   const frag = document.createDocumentFragment();
@@ -1124,6 +990,9 @@ setInterval(() => {
   el.classList.add('act');
   scrollCue(i, 'smooth');
 }, 300);
+function applySubs(on){ $('#showSubs').checked = on; $('#subs').classList.toggle('off', !on); if (on) scrollCue(actIdx, 'auto') }
+$('#showSubs').onchange = e => { LS.set('hs_subs', e.target.checked); applySubs(e.target.checked) };
+applySubs(LS.get('hs_subs', true));
 for (const [id, cls] of [['showJa', 'hja'], ['showZh', 'hzh']])
   $('#' + id).onchange = e => $('#subs').classList.toggle(cls, !e.target.checked);
 $('#clear').onclick = () => { videos = []; watched = {}; prog = {}; favs = []; hist = []; LS.set('hs_videos', []); LS.set('hs_watched', {}); LS.set('hs_prog', {}); LS.set('hs_fav', []); LS.set('hs_hist', []); render() };
