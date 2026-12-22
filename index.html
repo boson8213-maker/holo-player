@@ -874,9 +874,10 @@ async function loadMem(id){
     memData = j; layoutChat(); syncMem();
   } catch {}
 }
-function memRow([sec, name, text, own]){
+function memRow([sec, name, text, own, zh]){
   const d = el('div', 'pu mr' + (own ? ' own' : ''));
   d.append(el('small', null, sec < 0 ? '開播前' : mmss(sec)), el('span', 'ui', name.replace(/^@/, '')), el('span', 'tx', text));
+  if (zh && zh !== text){ const t = el('span', 'tx', zh); t.style.cssText = 'display:block;color:var(--mute)'; d.append(t) }
   d.onclick = () => player && player.seekTo && player.seekTo(Math.max(0, sec), true);
   return d;
 }
