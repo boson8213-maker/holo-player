@@ -460,7 +460,7 @@ def update_summary(m, state, now):
             video["video_metadata"] = {"fps": 0.1}
         body = {"contents": [{"parts": [
                     video,
-                    {"text": "請用繁體中文摘要這場直播。第一行寫 2 到 3 句總結（120 字以內）。之後依內容分章節，最多 12 章，每章一行，格式為「時:分:秒 章節說明」，例如「0:12:30 開始打頭目」。只寫影片中確實出現的內容，時間要是影片中的實際時間點，不要用 Markdown，不要其他文字。標題：" + x["title"]}]}],
+                    {"text": "請用繁體中文摘要這場直播。第一行寫 2 到 3 句總結（120 字以內）。之後依內容分章節，最多 12 章，每章一行，格式為「時:分:秒 章節說明」，例如「0:12:30 開始打頭目」。每個章節行的下一行寫 2 到 4 句詳細介紹（發生了什麼、聊了哪些話題、有誰參與），介紹行不要以時間開頭。只寫影片中確實出現的內容，時間要是影片中的實際時間點，不要用 Markdown，不要其他文字。標題：" + x["title"]}]}],
                 "generationConfig": {"mediaResolution": "MEDIA_RESOLUTION_LOW"}}   # 低解析度比較省 token
         req = urllib.request.Request(
             f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
@@ -482,6 +482,10 @@ def update_summary(m, state, now):
                 raise ValueError("空白回應")
         except urllib.error.HTTPError as e:
             print(f"摘要：Gemini 錯誤 {e.code}（{x['id']}）{e.read().decode('utf-8', 'replace')[:200]}", file=sys.stderr)
+            if e.code == 503:          # 這支暫時做不了：換下一支（不算失敗），多給一個名額
+                tried -= 0.5
+                used -= x["duration_sec"]
+                continue
             if e.code != 400:          # 額度、金鑰、模型名稱、伺服器問題：下次再試
                 break
             fail[x["id"]] = fail.get(x["id"], 0) + 1
