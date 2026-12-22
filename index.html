@@ -1030,7 +1030,7 @@ async function loadStreams(){
     if (!Array.isArray(j)) return;
     const map = new Map(videos.map(v => [v.id, v]));
     for (const v of j) if (v && v.id) map.set(v.id, { ...map.get(v.id), ...v });
-    videos = [...map.values()]; LS.set('hs_videos', videos); render();
+    videos = [...map.values()]; LS.set('hs_videos', videos); render(); layoutChat();
   } catch {}
 }
 async function loadMembers(){
