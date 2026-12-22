@@ -466,7 +466,9 @@ def update_summary(m, state, now):
             f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
             data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY.strip()})
         try:
-            for wait in (30, 90, None):   # 503 忙線：等一下再試，共 3 次
+            backup = req.full_url.replace(GEMINI_MODEL, "gemini-3.5-flash")
+            for url, wait in ((req.full_url, 30), (req.full_url, 5), (backup, 60), (backup, None)):   # 忙線就重試，再不行換備用模型
+                req.full_url = url
                 try:
                     with urllib.request.urlopen(req, timeout=600) as r:
                         j = json.load(r)
