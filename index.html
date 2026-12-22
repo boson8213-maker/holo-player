@@ -170,13 +170,13 @@ body.v-list #box:not(.mini){display:none}
 #pttInfo a,#ytInfo a{color:var(--pu);font-size:12px;margin-left:10px}
 .ctab{padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px;margin-right:6px}
 .ctab.on{border-color:var(--acc);color:var(--acc)}
-#pttBody,#memBody{height:320px;overflow-y:auto;padding:6px 0;overscroll-behavior:contain}
+#pttBody,#memBody,#sumBody{height:320px;overflow-y:auto;padding:6px 0;overscroll-behavior:contain}
 #ytChat{display:block;width:100%;height:320px;border:0;background:#0e1633}
-#ytChat[hidden],#pttBody[hidden],#memBody[hidden],.ctab[hidden]{display:none}
+#ytChat[hidden],#pttBody[hidden],#memBody[hidden],#sumBody[hidden],.ctab[hidden]{display:none}
 .mr{cursor:pointer}.mr:hover{background:#1a2650}
 .mr small{min-width:4em}
 .mr.own .ui,.mr.own .tx{color:#ffd36b}
-@media (max-width:900px){#pttBody,#memBody,#ytChat{height:260px}}
+@media (max-width:900px){#pttBody,#memBody,#sumBody,#ytChat{height:260px}}
 .pu{display:flex;gap:8px;padding:3px 14px;font-size:14px;line-height:1.5}
 .pu .tg{flex:none;width:1.5em;text-align:center;font-weight:700}
 .pu .tg.p{color:#fff}.pu .tg.d{color:#ff6b6b}.pu .tg.n{color:#e6a23c}
@@ -200,7 +200,7 @@ body.v-list #ptt{display:none!important}
 }
 @media (max-width:719px) and (orientation:portrait){   /* 推文面板高度＝螢幕高度 扣掉 頂欄、影片、字幕區、底部導覽列 */
   body.v-watch main{padding-top:118px}
-  #pttBody,#memBody,#ytChat{height:200px;height:clamp(110px,calc(100dvh - 368px - (100vw - 28px)*9/16),360px)}
+  #pttBody,#memBody,#sumBody,#ytChat{height:200px;height:clamp(110px,calc(100dvh - 368px - (100vw - 28px)*9/16),360px)}
 }
 #btnTr{margin-left:10px;padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px}
 #btnTr.on{border-color:var(--acc);color:var(--acc)}
@@ -247,8 +247,9 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
   body.v-watch.theater .wl{grid-template-columns:minmax(0,1fr) 360px}
   body.v-watch.theater #stage{width:min(100%,calc((100vh - 64px)*16/9));margin:0 auto}
   body.v-watch.theater .rc{position:sticky;top:48px}
-  body.v-watch.theater #pttBody,body.v-watch.theater #memBody,body.v-watch.theater #ytChat{height:calc(100vh - 120px)}
+  body.v-watch.theater #pttBody,body.v-watch.theater #memBody,body.v-watch.theater #sumBody,body.v-watch.theater #ytChat{height:calc(100vh - 120px)}
 }
+#sumBody{box-sizing:border-box;padding:10px 14px;font-size:14px;line-height:1.7;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -315,8 +316,9 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
     </div>
     <div class="rc">
     <section id="ptt" hidden>
-      <div id="pttHead"><span><b id="pttTitle">PTT 推文</b><span id="cTabs" hidden><button class="ctab" data-c="yt">YT 聊天室</button><button class="ctab" data-c="ptt">PTT</button><button class="ctab" data-c="mem">成員留言</button></span></span><span><span id="pttInfo"></span><span id="ytInfo" hidden></span></span></div>
+      <div id="pttHead"><span><b id="pttTitle">PTT 推文</b><span id="cTabs" hidden><button class="ctab" data-c="yt">YT 聊天室</button><button class="ctab" data-c="ptt">PTT</button><button class="ctab" data-c="mem">成員留言</button><button class="ctab" data-c="sum">摘要</button></span></span><span><span id="pttInfo"></span><span id="ytInfo" hidden></span></span></div>
       <div id="memBody" hidden></div>
+      <div id="sumBody" hidden></div>
       <div id="pttBody"></div>
       <iframe id="ytChat" title="YouTube 聊天室" hidden></iframe>
     </section>
@@ -890,16 +892,18 @@ let chatTab = LS.get('hs_chat', 'yt'), ytChatFor = '';
 function layoutChat(){
   const v = curId && viewMode === 'watch' ? liveList.find(x => x.id === curId) : null;   // 只有 live.json 的項目有 status
   const ok = !!v && (v.status === 'live' || v.status === 'upcoming'), hasP = pttData.length > 0, hasM = !ok && memData.length > 0;
-  const tab = ok ? (chatTab === 'ptt' ? 'ptt' : 'yt') : hasM && (chatTab !== 'ptt' || !hasP) ? 'mem' : 'ptt';
+  const sum = !ok && curId && viewMode === 'watch' ? (videos.find(x => x.id === curId) || {}).summary || '' : '', hasS = !!sum;
+  const tab = ok ? (chatTab === 'ptt' ? 'ptt' : 'yt') : hasS && (chatTab === 'sum' || (!hasM && !hasP)) ? 'sum' : hasM && (chatTab !== 'ptt' || !hasP) ? 'mem' : 'ptt';
   const useYt = tab === 'yt';
-  $('#ptt').hidden = !(ok || hasP || hasM);
-  $('#cTabs').hidden = !(ok || hasM); $('#pttTitle').hidden = ok || hasM;
+  $('#ptt').hidden = !(ok || hasP || hasM || hasS);
+  $('#cTabs').hidden = !(ok || hasM || hasS); $('#pttTitle').hidden = ok || hasM || hasS;
   document.querySelectorAll('.ctab').forEach(b => {
     const c = b.dataset.c;
-    b.hidden = c === 'yt' ? !ok : c === 'mem' ? !hasM : !(ok || hasP);
+    b.hidden = c === 'yt' ? !ok : c === 'mem' ? !hasM : c === 'sum' ? !hasS : !(ok || hasP);
     b.classList.toggle('on', c === tab);
   });
   $('#memBody').hidden = tab !== 'mem';
+  $('#sumBody').hidden = tab !== 'sum'; $('#sumBody').textContent = sum;
   if (hasM) $('.ctab[data-c="mem"]').textContent = '本場 ' + new Set(memData.map(r => r[1])).size + ' 位成員留言';
   $('#pttBody').hidden = tab !== 'ptt'; $('#pttInfo').hidden = tab !== 'ptt';
   const yc = $('#ytChat'), yi = $('#ytInfo');
