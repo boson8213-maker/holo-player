@@ -258,6 +258,11 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
 .mh .av img{width:100%;height:100%;object-fit:cover}
 .mh .tag{font-size:11px;padding:0 6px;border-radius:6px;background:#ffd36b;color:#1a1400}
 .mtx{margin-top:4px;font-size:14px;line-height:1.55;word-break:break-word}
+#dm{position:absolute;top:8px;right:8px;width:min(62%,340px);z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:4px;max-height:70%;overflow:hidden;justify-content:flex-end;text-align:left}
+#dm .mc{margin:0;background:rgba(10,16,40,.82);color:#fff;animation:dmin .3s;font-size:12px;padding:6px 8px}
+#dm .mtx{font-size:13px}
+@keyframes dmin{from{transform:translateX(30px);opacity:0}}
+body.v-list #dm{display:none}
 </style>
 </head>
 <body>
@@ -301,7 +306,7 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
 <main>
   <div class="wl">
     <div>
-      <div id="stage">
+      <div id="stage"><div id="dm"></div>
         <span>選一支影片開始播放</span>
         <div id="box">
           <div class="mbar" id="mbar"><button id="mbExpand" title="回到大畫面">⤢</button><button id="mbClose" title="關閉子母畫面">✕</button></div>
@@ -316,7 +321,7 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
       <div id="subNow"><div class="ja"></div><div class="zh"></div><div id="subMsg" class="nosub"></div></div>
       <div id="subBody"></div>
     </section>
-      <div id="ctrl">
+      <div id="ctrl"><label><input type="checkbox" id="showDm"> 留言彈幕</label>
         <button id="btnFav"><svg class="i"><use href="#heart"/></svg><span>收藏</span></button>
         <button id="btnAuto" class="on" title="捲到播放器之外時自動縮成小視窗">自動縮小</button>
         <button id="btnTheater" title="隱藏頂欄與導覽列，影片放到最大（Esc 退出）">劇場模式</button>
@@ -873,7 +878,7 @@ setInterval(async () => {   // 直播中：每分鐘重讀一次推文檔，有�
 /* ---- 成員留言（chat/<影片ID>.json，[秒數, 名稱, 內文, 是否頻道主]；依播放時間同步，點一下跳到該時間） ---- */
 let memData = [];
 async function loadMem(id){
-  memData = []; $('#memBody').textContent = ''; layoutChat();
+  memData = []; $('#memBody').textContent = ''; $('#dm').textContent = ''; layoutChat();
   try {
     const r = await fetch('chat/' + id + '.json', { cache: 'no-cache' });
     if (!r.ok) return;
@@ -901,6 +906,14 @@ function memRow([sec, name, text, own, zh]){
   d.append(head, body);
   return d;
 }
+let dmOn = LS.get('hs_dm', true);
+function danmaku(r){   // 浮在影片右上的留言卡片，8 秒後消失，最多 3 張
+  const box = $('#dm'), c = memRow(r); box.append(c);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => c.remove(), 8000);
+}
+$('#showDm').checked = dmOn;
+$('#showDm').onchange = e => { dmOn = e.target.checked; LS.set('hs_dm', dmOn); $('#dm').textContent = '' };
 function syncMem(){   // 播到哪裡，卡片才出現到哪裡
   if (!memData.length) return;
   let t = 0; try { t = player.getCurrentTime() || 0 } catch {}
@@ -910,6 +923,8 @@ function syncMem(){   // 播到哪裡，卡片才出現到哪裡
   const stick = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
   if (n < had || !had) body.textContent = '';
   for (let i = body.querySelectorAll('.mc').length; i < n; i++) body.append(memRow(memData[i]));
+  if (n < had) $('#dm').textContent = '';
+  else if (dmOn && had && n - had <= 5) for (let i = had; i < n; i++) danmaku(memData[i]);   // 跳轉時不一次洗版
   if (!n) body.append(el('div', 'nosub', '這個時間點還沒有成員留言'));
   if (stick) body.scrollTop = body.scrollHeight;
 }
