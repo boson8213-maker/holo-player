@@ -877,7 +877,7 @@ setInterval(async () => {   // 直播中：每分鐘重讀一次推文檔，有�
 /* ---- 成員留言（chat/<影片ID>.json，[秒數, 名稱, 內文, 是否頻道主]；依播放時間同步，點一下跳到該時間） ---- */
 let memData = [];
 async function loadMem(id){
-  memData = []; $('#memBody').textContent = ''; $('#dm').textContent = ''; layoutChat();
+  memData = []; $('#memBody').textContent = ''; clearDm(); layoutChat();
   try {
     const r = await fetch('chat/' + id + '.json', { cache: 'no-cache' });
     if (!r.ok) return;
@@ -906,24 +906,29 @@ function memRow([sec, name, text, own, zh]){
   return d;
 }
 let dmOn = LS.get('hs_dm', true);
-function danmaku(r){   // 浮在影片右上的留言卡片，5 秒後消失，最多 3 張
-  const box = $('#dm'), c = memRow(r); box.append(c);
-  while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => c.remove(), 5000);
+let dmQueue = [], dmShown = 0, dmT = 0;
+function danmaku(r){ dmQueue.push(r); pumpDm() }
+function pumpDm(){   // 同時最多 3 張，其餘排隊；每張顯示 5 秒
+  while (dmShown < 3 && dmQueue.length){
+    const c = memRow(dmQueue.shift()); $('#dm').append(c); dmShown++;
+    setTimeout(() => { if (!c.isConnected) return; c.remove(); dmShown--; pumpDm() }, 5000);
+  }
 }
+function clearDm(){ dmQueue = []; dmShown = 0; $('#dm').textContent = '' }
 $('#showDm').checked = dmOn;
-$('#showDm').onchange = e => { dmOn = e.target.checked; LS.set('hs_dm', dmOn); $('#dm').textContent = '' };
+$('#showDm').onchange = e => { dmOn = e.target.checked; LS.set('hs_dm', dmOn); clearDm() };
 function syncMem(){   // 播到哪裡，卡片才出現到哪裡
   if (!memData.length) return;
   let t = 0; try { t = player.getCurrentTime() || 0 } catch {}
   let n = 0; while (n < memData.length && memData[n][0] <= t) n++;
   const body = $('#memBody'), had = body.querySelectorAll('.mc').length;
+  const jumped = Math.abs(t - dmT) > 3; dmT = t;
+  if (jumped) clearDm();
   if (n === had && body.firstChild) return;
   const stick = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
   if (n < had || !had) body.textContent = '';
   for (let i = body.querySelectorAll('.mc').length; i < n; i++) body.append(memRow(memData[i]));
-  if (n < had) $('#dm').textContent = '';
-  else if (dmOn && had && n - had <= 5) for (let i = had; i < n; i++) danmaku(memData[i]);   // 跳轉時不一次洗版
+  if (!jumped && dmOn && n > had) for (let i = had; i < n; i++) if (memData[i][0] >= 0) danmaku(memData[i]);   // 跳轉與開播前留言不彈
   if (!n) body.append(el('div', 'nosub', '這個時間點還沒有成員留言'));
   if (stick) body.scrollTop = body.scrollHeight;
 }
