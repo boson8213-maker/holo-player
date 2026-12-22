@@ -259,9 +259,8 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
 .mh .tag{font-size:11px;padding:0 6px;border-radius:6px;background:#ffd36b;color:#1a1400}
 .mtx{margin-top:4px;font-size:14px;line-height:1.55;word-break:break-word}
 #dm{position:absolute;top:8px;right:8px;width:min(62%,340px);z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:4px;max-height:70%;overflow:hidden;justify-content:flex-end;text-align:left}
-#dm .mc{margin:0;background:rgba(10,16,40,.82);color:#fff;animation:dmin .3s;font-size:12px;padding:6px 8px}
+#dm .mc{margin:0;background:rgba(10,16,40,.82);color:#fff;font-size:12px;padding:6px 8px}
 #dm .mtx{font-size:13px}
-@keyframes dmin{from{transform:translateX(30px);opacity:0}}
 body.v-list #dm{display:none}
 </style>
 </head>
@@ -907,10 +906,10 @@ function memRow([sec, name, text, own, zh]){
   return d;
 }
 let dmOn = LS.get('hs_dm', true);
-function danmaku(r){   // 浮在影片右上的留言卡片，8 秒後消失，最多 3 張
+function danmaku(r){   // 浮在影片右上的留言卡片，5 秒後消失，最多 3 張
   const box = $('#dm'), c = memRow(r); box.append(c);
   while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => c.remove(), 8000);
+  setTimeout(() => c.remove(), 5000);
 }
 $('#showDm').checked = dmOn;
 $('#showDm').onchange = e => { dmOn = e.target.checked; LS.set('hs_dm', dmOn); $('#dm').textContent = '' };
