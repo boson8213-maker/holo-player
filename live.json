@@ -2,20 +2,6 @@
  "live": [],
  "upcoming": [
   {
-   "id": "P7dL18RAMH4",
-   "ch": "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
-   "title": "【#VALORANT年末くじ 】　今年最後の運試し！！　【鈴鳴つづり/ホロライブ/アソビ★まわり隊！】 #ホロライブ #アソビまわり隊 #つづり配達中",
-   "status": "upcoming",
-   "start": "2026-12-22T13:00:00Z"
-  },
-  {
-   "id": "ad1knoqtz4U",
-   "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
-   "title": "『ホロ新春ゲーム祭2027』のための練習＆練習＆練習！！！！  | 利用規約に同意したい【百灯キョーコ/ホロライブ/アソビ★まわり隊！】",
-   "status": "upcoming",
-   "start": "2026-12-22T13:00:00Z"
-  },
-  {
    "id": "AgJEPWlaSA4",
    "ch": "Mela Ch. 熱千めら‐ アソビ★まわり隊!",
    "title": "【のじゃEnglish】通勤通学のお供に！English studyのじゃ！【ホロライブ/熱千めら】",
@@ -23,11 +9,49 @@
    "start": "2026-12-22T22:00:00Z"
   },
   {
+   "id": "PmakPVK0Big",
+   "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
+   "title": "【EN】I’M BACK WITH MORE FEARS TO FATHOM!!! | Fears to Fathom® - Scratch Creek【Hyakuto Kyoko/Hololive】",
+   "status": "upcoming",
+   "start": "2026-12-23T03:00:00Z",
+   "collab": true,
+   "partners": [
+    "Pavolia Reine Ch. hololive"
+   ]
+  },
+  {
    "id": "9imkQEoF1LI",
    "ch": "Mela Ch. 熱千めら‐ アソビ★まわり隊!",
    "title": "【JSP2】ジャンプスケアが多すぎるJSP2の特別手当なのじゃ！【ホロライブ/アソビ★まわり隊！/熱千めら】",
    "status": "upcoming",
    "start": "2026-12-23T10:00:00Z"
+  },
+  {
+   "id": "rfrwYabF6_w",
+   "ch": "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
+   "title": "【らでピク】まったりピクロスチャレンジ！【宙科そぴあ/ホロライブ/アソビ★まわり隊！】",
+   "status": "upcoming",
+   "start": "2026-12-23T11:00:00Z"
+  },
+  {
+   "id": "f1RWt-_ZPrY",
+   "ch": "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
+   "title": "【４０万人耐久】初の凸待ち！？　【鈴鳴つづり/ホロライブ/アソビ★まわり隊！】 #ホロライブ #アソビまわり隊  #つづり配達中",
+   "status": "upcoming",
+   "start": "2026-12-23T13:30:00Z"
+  },
+  {
+   "id": "uvDbq6opDdA",
+   "ch": "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
+   "title": "【#ホロクリスマス歌枠リレー】そぴサンタから歌のプレゼントですっ！！【宙科そぴあ/ホロライブ/アソビ★まわり隊！】",
+   "status": "upcoming",
+   "start": "2026-12-24T08:00:00Z",
+   "collab": true,
+   "partners": [
+    "Niko Ch. 虎金妃笑虎 - FLOW GLOW",
+    "Riona Ch. 響咲リオナ - FLOW GLOW",
+    "Iroha ch. 風真いろは - holoX -"
+   ]
   },
   {
    "id": "XRJ-pUOo7gU",
