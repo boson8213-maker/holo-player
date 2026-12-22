@@ -249,7 +249,7 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
   body.v-watch.theater .rc{position:sticky;top:48px}
   body.v-watch.theater #pttBody,body.v-watch.theater #memBody,body.v-watch.theater #sumBody,body.v-watch.theater #ytChat{height:calc(100vh - 120px)}
 }
-#sumBody{box-sizing:border-box;padding:10px 14px;font-size:14px;line-height:1.7;white-space:pre-wrap}
+#sumBody{box-sizing:border-box;padding:10px 14px;font-size:14px;line-height:1.7}
 </style>
 </head>
 <body>
@@ -889,6 +889,18 @@ function syncMem(){   // 一次列出整場的成員留言，不跟播放時間
 
 /* ---- 聊天室分頁：直播中／即將開始是「YouTube 聊天室｜PTT」，存檔是「成員留言｜PTT」 ---- */
 let chatTab = LS.get('hs_chat', 'yt'), ytChatFor = '';
+function renderSum(text){   // 開頭是時間的行可點擊跳到該處
+  const box = $('#sumBody'); box.textContent = '';
+  for (const line of text.split('\n')){
+    const m = line.match(/^\s*(?:(\d+):)?(\d{1,2}):(\d{2})\s/), d = el('div', null, line);
+    if (m){
+      const sec = (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3];
+      d.style.cssText = 'cursor:pointer;color:var(--acc);margin-top:4px';
+      d.onclick = () => player && player.seekTo && player.seekTo(sec, true);
+    }
+    box.append(d);
+  }
+}
 function layoutChat(){
   const v = curId && viewMode === 'watch' ? liveList.find(x => x.id === curId) : null;   // 只有 live.json 的項目有 status
   const ok = !!v && (v.status === 'live' || v.status === 'upcoming'), hasP = pttData.length > 0, hasM = !ok && memData.length > 0;
@@ -903,7 +915,7 @@ function layoutChat(){
     b.classList.toggle('on', c === tab);
   });
   $('#memBody').hidden = tab !== 'mem';
-  $('#sumBody').hidden = tab !== 'sum'; $('#sumBody').textContent = sum;
+  $('#sumBody').hidden = tab !== 'sum'; renderSum(sum);
   if (hasM) $('.ctab[data-c="mem"]').textContent = '本場 ' + new Set(memData.map(r => r[1])).size + ' 位成員留言';
   $('#pttBody').hidden = tab !== 'ptt'; $('#pttInfo').hidden = tab !== 'ptt';
   const yc = $('#ytChat'), yi = $('#ytInfo');
