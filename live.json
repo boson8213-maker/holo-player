@@ -1,13 +1,14 @@
 {
- "live": [],
- "upcoming": [
+ "live": [
   {
    "id": "AgJEPWlaSA4",
    "ch": "Mela Ch. 熱千めら‐ アソビ★まわり隊!",
    "title": "【のじゃEnglish】通勤通学のお供に！English studyのじゃ！【ホロライブ/熱千めら】",
-   "status": "upcoming",
-   "start": "2026-12-22T22:00:00Z"
-  },
+   "status": "live",
+   "start": "2026-12-22T22:01:04Z"
+  }
+ ],
+ "upcoming": [
   {
    "id": "PmakPVK0Big",
    "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
