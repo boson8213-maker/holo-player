@@ -275,6 +275,50 @@ body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bott
 body.v-list #dm{display:none}
 #box.mini #dm{width:75%;top:4px;right:4px}#box.mini #dm .mtx{font-size:11px}#box.mini #dm .orig,#box.mini #dm .mh{display:none}
 .mtx .orig{display:block;margin-top:2px;font-size:11px;line-height:1.45;color:#9aa5cc}.mc{cursor:pointer}
+/* ---------- 手機直式播放頁：整頁一屏不捲動，只有字幕清單／留言框內捲動 ---------- */
+@media (max-width:719px) and (orientation:portrait){
+  body.v-watch header{flex-wrap:nowrap;gap:8px;padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top));background:var(--bg)}
+  body.v-watch header .search{display:none}
+  body.v-watch .logo svg{width:26px;height:26px}
+  body.v-watch .logo b{font-size:15px}
+  body.v-watch .logo b br,body.v-watch .logo small{display:none}
+  body.v-watch .logo b{white-space:nowrap}
+  body.v-watch #btnBack{width:34px;height:34px;font-size:21px}
+  body.v-watch .tools{gap:2px}
+  body.v-watch .tools button{width:34px;height:34px;font-size:21px}
+  body.v-watch nav.bottom{padding:2px 8px calc(2px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0}
+  body.v-watch nav.bottom button{gap:0;padding:4px 0 5px;font-size:11px}
+  body.v-watch nav.bottom button svg{font-size:21px}
+
+  body.v-watch main{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow-y:auto;padding:calc(48px + env(safe-area-inset-top)) 8px calc(52px + env(safe-area-inset-bottom))}
+  body.v-watch.theater main{padding:42px 8px calc(6px + env(safe-area-inset-bottom))}
+  body.v-watch main .wl{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto auto auto minmax(150px,1fr);gap:0 8px}
+  body.v-watch main #stage{grid-area:1/1/2/-1}
+  body.v-watch main #now{display:block;grid-area:2/1;padding:6px 2px 0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.v-watch main #nowMeta{display:block;grid-area:3/1;padding:0 2px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.v-watch main #ctrl{grid-area:2/2/4/3;align-self:center;flex-wrap:nowrap;gap:6px;padding:4px 0 0}
+  body.v-watch main #ctrl button{padding:5px 10px;font-size:12px;white-space:nowrap}
+  body.v-watch main #btnFav span,body.v-watch main #btnAuto{display:none}  /* 一屏版面不會捲動，自動縮小用不到 */
+  body.v-watch main #btnFav svg{margin:0;font-size:16px}
+  body.v-watch main #err{grid-area:4/1/5/-1}
+  body.v-watch main #err:empty{display:none}
+  body.v-watch main #subs{grid-area:5/1/6/-1;margin-top:6px}
+  body.v-watch main #ptt{grid-area:6/1/7/-1;margin-top:6px;min-height:0}
+  body.v-watch main #ptt:not([hidden]){display:flex;flex-direction:column}
+  body.v-watch main :is(#pttBody,#memBody,#sumBody,#ytChat){flex:1;min-height:0;height:auto}
+
+  body.v-watch #subHead{padding:4px 10px;font-size:13px}
+  body.v-watch #subHead label{margin-left:8px;font-size:12px}
+  body.v-watch #btnTr{margin-left:8px;padding:1px 9px;font-size:12px}
+  body.v-watch #subNow{min-height:0;height:62px;overflow-y:auto;justify-content:safe center;padding:4px 10px}
+  body.v-watch #subNow:has(#subMsg:not(:empty)){height:auto}
+  body.v-watch #subMsg.nosub{padding:2px}
+  body.v-watch #subBody{max-height:24dvh}
+  body.v-watch #pttHead{padding:5px 8px;font-size:13px;gap:4px}
+  body.v-watch #memBody .mc{margin:4px 6px;padding:4px 8px}
+  body.v-watch #memBody .mtx{margin-top:1px;font-size:13px;line-height:1.4}
+  body.v-watch .ctab{padding:2px 9px;margin-right:4px;font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -301,7 +345,7 @@ body.v-list #dm{display:none}
   <button id="btnBack" aria-label="返回"><svg class="i"><use href="#back"/></svg></button>
   <div class="logo" id="logo" role="link" tabindex="0" aria-label="回首頁">
     <svg viewBox="0 0 48 48"><path d="M8 6l34 18L8 42z" fill="url(#lg)"/><path d="M8 6l34 18-6 3z" fill="#fff3"/></svg>
-    <div><b>holo<br>Stream Hub</b><small>Hololive Live &amp; Archive</small></div>
+    <div><b>holo <br>Stream Hub</b><small>Hololive Live &amp; Archive</small></div>
   </div>
   <label class="search"><svg class="i"><use href="#search"/></svg><input id="q" type="search" placeholder="搜尋成員、直播、影片…" autocomplete="off"></label>
   <div class="tools">
@@ -545,6 +589,7 @@ function render(){
   const act = query ? '' : page;
   document.querySelectorAll('#side button,#bottom button').forEach(b => b.classList.toggle('on', viewMode === 'list' && b.dataset.p === act));
   updateFavBtn(); layoutChat();
+  if (viewMode === 'watch' && curId) showInfo(curId);
   if (viewMode !== 'list') return;
   const wait = liveWait();
 
@@ -705,11 +750,16 @@ $('#btnBack').onclick = () => { if (pushed) history.back(); else location.hash =
 const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s);
 window.onYouTubeIframeAPIReady = () => { apiReady = true; if (pending) play(pending) };
 
-function play(id){
-  curId = id; $('#err').textContent = '';
+function showInfo(id){
   const v = byId(id);
   $('#now').textContent = v ? (v.title || v.id) : id;
   $('#nowMeta').textContent = v ? [v.ch, v.upload_date ? fmtDate(v.upload_date) : (v.start ? fmtWhen(v.start) : ''), v.partners && v.partners.length ? '聯動：' + v.partners.join('、') : ''].filter(Boolean).join(' · ') : '';
+}
+
+function play(id){
+  curId = id; $('#err').textContent = '';
+  const v = byId(id);
+  showInfo(id);
   hist = [id, ...hist.filter(x => x !== id)].slice(0, 50); LS.set('hs_hist', hist);
   loadSubs(id); loadPtt(id); loadMem(id);
   if (!apiReady){ pending = id; render(); return }
