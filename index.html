@@ -364,6 +364,8 @@ body.v-multi #multi{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px
 .mbar2{display:flex;align-items:center;gap:6px;height:30px;padding:0 6px;background:#0e1633;font-size:12px}
 .mbar2 span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mbar2 button{flex:none;font-size:12px;padding:1px 8px;border-radius:6px;background:#1a2552}
+.mbar2 .moff{display:none;flex:none;align-items:center;gap:2px}
+#mGrid.fine .mcell:not(.main) .moff{display:flex}
 .mcell.main .mbar2 .mset{background:var(--acc);color:#001;font-weight:700}
 #mChat{display:flex;flex-direction:column;min-height:0;border:1.5px solid var(--line);border-radius:14px;background:#0e1633;overflow:hidden}
 #mSub{flex:none;border-bottom:1px solid var(--line)}
@@ -483,7 +485,7 @@ body.v-list:has(#mSel:not([hidden])) main{padding-bottom:calc(150px + env(safe-a
   <div id="pageBody"></div>
   <div id="mSel" hidden><span id="mSelN"></span><button id="mSelClear">取消</button><button id="mSelGo">⊞ 開始觀看</button></div>
   <div id="multi">
-    <div id="mTools"><button id="mAdd">＋ 加入影片</button><button id="mToggle" class="on">聊天室</button><small id="mWarn"></small></div>
+    <div id="mTools"><button id="mAdd">＋ 加入影片</button><button id="mToggle" class="on">聊天室</button><button id="mBig">一大多小</button><button id="mPlay">▶ 全部播放</button><button id="mPause">⏸ 全部暫停</button><button id="mSyncBtn">⇆ 同步對時</button><button id="mFine">微調</button><button id="mKeep" hidden>記住目前位置</button><small id="mWarn"></small></div>
     <div id="mGrid"></div>
     <aside id="mChat">
       <div id="mSub" hidden><div class="mh2"><b>字幕對照</b><span><label><input type="checkbox" data-s="showJa"> 日文</label><label><input type="checkbox" data-s="showZh"> 繁中</label><label><input type="checkbox" data-s="showSubs"> 顯示</label></span></div><div class="now"><div class="ja"></div><div class="zh"></div></div></div>
@@ -882,10 +884,39 @@ function mAudio(){
     c.el.classList.toggle('main', main);
     c.el.querySelector('.mset').textContent = main ? '🔊 主畫面' : '設為主畫面';
     if (!c.ready) continue;
-    try { if (main){ c.player.unMute(); c.player.playVideo() } else c.player.mute() } catch {}
+    try { if (main){ c.player.unMute(); if (!mPaused) c.player.playVideo() } else c.player.mute() } catch {}
   }
 }
-function mSetMain(id){ mMain = id; mAudio(); mLoadChat(); mLoadSubs() }
+function mSetMain(id){ mMain = id; mAudio(); mLoadChat(); mLoadSubs(); mLayout(); mShowOff() }
+/* ---- 連動：同步對時、全部播放／暫停 ---- */
+let mOff = LS.get('hs_sync', {}), mBig = LS.get('hs_big', false), mPaused = false;
+const mStart = id => { const t = Date.parse(byId(id)?.start || ''); return t ? t / 1000 : null };
+const mBase = id => { const a = mStart(mMain), b = mStart(id); return a && b ? a - b : 0 };   // 開播時間差
+function mShowOff(){
+  for (const [id, c] of mCells){ const n = c.el.querySelector('.moff small'), v = (mOff[id] || 0) - (mOff[mMain] || 0); n.textContent = (v > 0 ? '+' : '') + v.toFixed(1) }
+}
+function mSeek(id){
+  const m = mCells.get(mMain), c = mCells.get(id);
+  if (id === mMain || !m?.ready || !c?.ready) return;
+  c.player.seekTo(Math.max(0, m.player.getCurrentTime() + mBase(id) + (mOff[id] || 0) - (mOff[mMain] || 0)), true);
+  if (mPaused) c.player.pauseVideo(); else c.player.playVideo();
+}
+$('#mSyncBtn').onclick = () => {
+  for (const id of mCells.keys()) mSeek(id);
+  if ([...mCells.keys()].some(id => !mStart(id))) $('#mWarn').textContent = '有影片沒有開播時間：請用「微調」手動對齊後按「記住目前位置」';
+};
+$('#mPlay').onclick = () => { mPaused = false; for (const c of mCells.values()) if (c.ready) c.player.playVideo() };
+$('#mPause').onclick = () => { mPaused = true; for (const c of mCells.values()) if (c.ready) c.player.pauseVideo() };
+$('#mFine').onclick = () => {
+  const on = $('#mGrid').classList.toggle('fine'); $('#mFine').classList.toggle('on', on); $('#mKeep').hidden = !on; mShowOff();
+};
+$('#mKeep').onclick = () => {   // 先把各視角手動拉到同一刻，再記下彼此的差距
+  const m = mCells.get(mMain); if (!m?.ready) return;
+  const t = m.player.getCurrentTime();
+  for (const [id, c] of mCells) if (id !== mMain && c.ready) mOff[id] = c.player.getCurrentTime() - t - mBase(id) + (mOff[mMain] || 0);
+  LS.set('hs_sync', mOff); mShowOff(); $('#mWarn').textContent = '已記住目前的對齊位置';
+};
+$('#mBig').onclick = () => { mBig = !mBig; LS.set('hs_big', mBig); mLayout() };
 let mCues = [], mSubFor = '';
 function mOpts(){   // 和單一影片頁共用同一組勾選
   document.querySelectorAll('#mSub [data-s]').forEach(b => b.checked = $('#' + b.dataset.s).checked);
@@ -921,12 +952,17 @@ function mMake(id){
   const d = el('div', 'mcell'), wrap = el('div', 'mvid'), slot = el('div'), bar = el('div', 'mbar2');
   const set = el('button', 'mset'), x = el('button', null, '✕'); x.title = '移除';
   set.onclick = () => mSetMain(id); x.onclick = () => mOpen(mIds.filter(i => i !== id));
-  wrap.append(slot); bar.append(el('span'), set, x); d.append(wrap, bar); $('#mGrid').append(d);
+  const off = el('div', 'moff'), num = el('small');
+  for (const [t, v] of [['−0.5', -0.5], ['+0.5', 0.5]]){
+    const b = el('button', null, t); b.onclick = () => { mOff[id] = (mOff[id] || 0) + v; LS.set('hs_sync', mOff); mShowOff(); mSeek(id) }; off.append(b);
+  }
+  off.insertBefore(num, off.lastChild);
+  wrap.append(slot); bar.append(el('span'), off, set, x); d.append(wrap, bar); $('#mGrid').append(d);
   const c = { el: d, player: null, ready: false, ended: false }; mCells.set(id, c);
   c.player = new YT.Player(slot, {
     videoId: id, playerVars: { playsinline: 1, rel: 0, autoplay: 1, mute: 1 },
     events: {
-      onReady: () => { c.ready = true; mAudio() },
+      onReady: () => { c.ready = true; mAudio(); mShowOff() },
       onStateChange: e => { c.ended = e.data === 0; mLabels() }
     }
   });
@@ -942,9 +978,17 @@ function mLayout(){
   if (viewMode !== 'multi') return;
   const g = $('#mGrid'), n = mCells.size; if (!n) return;
   $('#mWarn').textContent = n > 6 ? '畫面較多，可能會卡頓' : '';
+  $('#mBig').classList.toggle('on', mBig); g.style.alignItems = ''; for (const c of mCells.values()) c.el.style.gridColumn = c.el.style.gridRow = '';
   if (innerWidth <= 900 && innerHeight >= innerWidth){   // 直式：單欄
     g.style.gridTemplateColumns = !mChatOn || n < 2 ? 'minmax(0,1fr)' : 'minmax(0,min(100%,calc((100dvh - 320px)*8/9)))'; return }
   const W = g.clientWidth, H = g.clientHeight, gap = 8, BAR = 33, MIN = 240;
+  if (mBig && n > 1){
+    const side = Math.floor(Math.max(MIN, Math.min(W * .3, ((H - gap * (n - 2)) / (n - 1) - BAR) * 16 / 9)));
+    const big = Math.floor(Math.min(W - 16 - gap - side, (H - BAR) * 16 / 9));
+    g.style.gridTemplateColumns = `${big}px ${side}px`; g.style.alignItems = 'start';
+    for (const [id, c] of mCells){ const m = id === mMain; c.el.style.gridColumn = m ? '1' : '2'; c.el.style.gridRow = m ? `1 / span ${n - 1}` : 'auto' }
+    return;
+  }
   let cols = Math.ceil(Math.sqrt(n));   // 2→2欄、3–4→2欄、5–9→3欄
   cols = Math.max(1, Math.min(cols, Math.floor((W - 16 + gap) / (MIN + gap))));
   const rows = Math.ceil(n / cols);
