@@ -243,10 +243,8 @@ dialog code{background:#1a2552;padding:1px 6px;border-radius:4px}
 textarea{width:100%;height:160px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;font:13px monospace}
 @media (min-width:901px){#subs+#ctrl{margin-top:8px}}
 /* ---------- 劇場模式：隱藏頂欄與導覽列，影片放到最大；寬螢幕時聊天室／PTT 固定在右側 ---------- */
-#exitTheater{display:none;position:fixed;top:calc(8px + env(safe-area-inset-top));right:12px;z-index:60;padding:6px 16px;border-radius:99px;background:#0b1230d9;border:1px solid #4a7dff;backdrop-filter:blur(8px);font-size:13px;cursor:pointer}
-body.v-watch.theater #exitTheater{display:block}
 body.v-watch.theater header,body.v-watch.theater nav.side,body.v-watch.theater nav.bottom{display:none}
-body.v-watch.theater main{padding:48px 14px calc(24px + env(safe-area-inset-bottom));max-width:none}
+body.v-watch.theater main{padding:12px 14px calc(24px + env(safe-area-inset-bottom));max-width:none}
 #btnTheater.on{border-color:var(--acc);color:var(--acc)}
 @media (min-width:901px){
   body.v-watch.theater .wl{grid-template-columns:minmax(0,1fr) 360px}
@@ -291,7 +289,7 @@ body.v-list #dm{display:none}
   body.v-watch nav.bottom button svg{font-size:21px}
 
   body.v-watch main{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow-y:auto;padding:calc(48px + env(safe-area-inset-top)) 8px calc(52px + env(safe-area-inset-bottom))}
-  body.v-watch.theater main{padding:42px 8px calc(6px + env(safe-area-inset-bottom))}
+  body.v-watch.theater main{padding:calc(6px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom))}
   body.v-watch main .wl{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto auto auto minmax(150px,1fr);gap:0 8px}
   body.v-watch main #stage{grid-area:1/1/2/-1}
   body.v-watch main #now{display:block;grid-area:2/1;padding:6px 2px 0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -410,14 +408,18 @@ body.v-list:has(#mSel:not([hidden])) main{padding-bottom:calc(150px + env(safe-a
 @media (max-width:719px){body.v-multi header .logo small{display:none}body.v-multi header .logo b br{display:none}body.v-multi header .logo b{font-size:15px}}
 #mTools button{width:40px;height:40px;padding:0;display:grid;place-items:center}
 #mTools button[hidden]{display:none}
+#mTools #mKeep{width:auto;padding:0 14px;white-space:nowrap}
+#mTools #mKeep[hidden]{display:none}
 #mTools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mtab[data-m="sub"]{display:none}
 @media (max-width:900px) and (orientation:portrait){
-  #mTools #mAdd,#mTools #mToggle{display:none}
+  #mTools #mAdd,#mTools #mToggle,#mTools #mBig{display:none}
   .mtab[data-m="sub"]:not([hidden]){display:block}
   #mChat.sub #mSub:not([hidden]){display:flex;flex-direction:column;flex:1;min-height:0;order:1;border:0}
   #mChat.sub #mSub .now{flex:1;min-height:0;height:auto}
 }
+#mTools button{transition:transform .1s,background .1s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#mTools button:active,#mTools button.hit{background:var(--acc);color:#001;transform:scale(.9)}
 </style>
 </head>
 <body>
@@ -453,7 +455,6 @@ body.v-list:has(#mSel:not([hidden])) main{padding-bottom:calc(150px + env(safe-a
     <button id="btnImport" aria-label="匯入清單／設定"><svg class="i"><use href="#set"/></svg></button>
   </div>
 </header>
-<button id="exitTheater">✕ 退出劇場模式</button>
 
 <nav class="side" id="side"></nav>
 <nav class="bottom" id="bottom"></nav>
@@ -843,7 +844,7 @@ $('#q').oninput = e => {
 
 /* ---- 路由：清單頁 / 播放頁（用網址 # 切換，手機返回鍵可回清單） ---- */
 let theater = LS.get('hs_theater', false);
-const applyBody = () => { document.body.className = 'v-' + viewMode + (theater ? ' theater' : ''); $('#btnTheater').classList.toggle('on', theater) };
+const applyBody = () => { document.body.className = 'v-' + viewMode + (theater ? ' theater' : ''); $('#btnTheater').classList.toggle('on', theater); $('#btnTheater').textContent = theater ? '✕ 退出劇場' : '劇場模式' };
 /* 劇場模式同時進入瀏覽器全螢幕（網址列才會收起來）；iPhone Safari 不支援網頁全螢幕，會自動略過 */
 let fsMine = false;
 const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -858,7 +859,7 @@ for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEve
   else if (!fsOn() && fsMine){ fsMine = false; if (theater) setTheater(false) }   // 在全螢幕裡按 Esc／手勢退出：一起退出劇場模式
 });
 $('#btnTheater').onclick = () => setTheater(!theater);
-$('#exitTheater').onclick = () => setTheater(false);
+
 addEventListener('keydown', e => { if (e.key === 'Escape' && theater && viewMode === 'watch' && !$('#dlg').open) setTheater(false) });
 function route(){
   const m = location.hash.match(/^#v=([\w-]{11})$/);
@@ -1086,6 +1087,15 @@ function mToggleSel(id){
 $('#mSelGo').onclick = () => mOpen([...mChosen].slice(0, mMax()));
 $('#mSelClear').onclick = () => { mChosen.clear(); mMarks() };
 $('#mAdd').onclick = mPick;
+// 點按回饋：按鈕亮一下，並用文字說明做了什麼
+let mHitT;
+$('#mTools').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 250);
+  const msg = { mPlay: '已全部播放', mPause: '已全部暫停', mSyncBtn: '已同步對時' }[b.id], w = $('#mWarn');
+  if (!msg || (b.id === 'mSyncBtn' && w.textContent.startsWith('有影片'))) return;
+  w.textContent = msg; clearTimeout(mHitT); mHitT = setTimeout(() => { if (w.textContent === msg) w.textContent = '' }, 1500);
+});
 $('#mCancel').onclick = () => $('#mdlg').close();
 $('#mGo').onclick = () => {
   const picked = [...mChosen];
