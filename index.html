@@ -372,6 +372,16 @@ body.v-multi #multi{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-
 #mPtt{flex:1;min-height:0;overflow-y:auto;padding:6px 0}
 #mYt[hidden],#mPtt[hidden]{display:none}
 #mYt[hidden],.mtab[hidden]{display:none}
+.madd{position:absolute;right:44px;bottom:6px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:19px;color:var(--mute)}
+.madd:hover{background:#ffffff14}.madd.on{background:var(--acc);color:#001;font-weight:700}
+.card .who,.card .when{padding-right:80px}
+.card.sel{border-color:var(--acc);box-shadow:0 0 16px #3d7bff66}
+#mSel{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:40;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 18px;border-radius:99px;background:#0b1230f2;border:1.5px solid var(--acc);box-shadow:0 8px 30px #000a;white-space:nowrap}
+#mSel[hidden]{display:none}
+body.v-list:has(#mSel:not([hidden])) main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+#mSel button{padding:5px 14px;border-radius:99px;font-size:13px;background:#1a2552}
+#mSel #mSelGo{background:var(--acc);color:#001;font-weight:700}
+@media (max-width:719px){#mSel{bottom:calc(92px + env(safe-area-inset-bottom))}}
 #mList label{display:flex;gap:8px;padding:6px 0;font-size:14px;align-items:flex-start}
 #mList{max-height:45vh;overflow-y:auto;margin:8px 0}
 #mUrl{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
@@ -461,6 +471,7 @@ body.v-multi #multi{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-
     </div>
   </div>
   <div id="pageBody"></div>
+  <div id="mSel" hidden><span id="mSelN"></span><button id="mSelClear">取消</button><button id="mSelGo">⊞ 開始觀看</button></div>
   <div id="multi">
     <div id="mTools"><button id="mAdd">＋ 加入影片</button><button id="mToggle" class="on">聊天室</button><small id="mWarn"></small></div>
     <div id="mGrid"></div>
@@ -604,6 +615,10 @@ function mkCard(v, kind){
   const f = el('button', 'fav' + (isFav(v.id) ? ' on' : '')); f.dataset.fav = v.id; f.setAttribute('aria-label', '收藏'); f.innerHTML = ico('heart');
   f.onclick = e => { e.stopPropagation(); toggleFav(v.id) };
   d.append(f);
+  const ma = el('button', 'madd', mChosen.has(v.id) ? '✓' : '⊞'); ma.dataset.add = v.id; ma.title = '加入多視窗'; ma.setAttribute('aria-label', '加入多視窗');
+  if (mChosen.has(v.id)){ ma.classList.add('on'); d.classList.add('sel') }
+  ma.onclick = e => { e.stopPropagation(); mToggleSel(v.id) }; ma.onkeydown = e => e.stopPropagation();
+  d.append(ma);
   d.onclick = () => { pushed = true; location.hash = '#v=' + v.id };
   d.onkeydown = e => { if (e.key === 'Enter') d.click() };
   return d;
@@ -677,6 +692,7 @@ function render(){
   updateFavBtn(); layoutChat();
   if (viewMode === 'watch' && curId) showInfo(curId);
   if (viewMode === 'multi') mLabels();
+  mMarks();
   if (viewMode !== 'list') return;
   const wait = liveWait();
 
@@ -847,7 +863,7 @@ const mFrame = u => { const f = $('#mYt'); try { f.contentWindow.location.replac
 /* ---- 多視窗：網址 #m=ID,ID ；只有主畫面有聲音，聊天室／PTT 跟著主畫面 ---- */
 let mIds = [], mMain = '', mTab = 'yt', mChatFor = '', mChatOn = true;
 const mCells = new Map();   // id -> { el, player, ready, ended }
-const isPhone = () => matchMedia('(max-width:719px)').matches || (matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600);
+const isPhone = () => matchMedia('(max-width:719px)').matches;
 const mMax = () => isPhone() ? 2 : Infinity;
 const mName = id => { const v = byId(id); return v ? (v.ch || v.title || id) : id };
 
@@ -936,6 +952,7 @@ function mClear(){
 function mOpen(ids){
   if (!ids.length){ location.hash = '#home'; return }
   const h = '#m=' + ids.join(',');
+  mChosen.clear(); mMarks();
   if (viewMode === 'multi'){ history.replaceState(history.state, '', h); route() }
   else { pushed = true; location.hash = h }
 }
@@ -959,10 +976,23 @@ function mFill(){   // 直播中／預約排前面，接著是資料庫（最新
 function mPick(){
   const max = mMax(); $('#mUrl').value = ''; $('#mFind').value = '';
   $('#mLimit').textContent = max === Infinity ? '' : '手機最多 ' + max + ' 支';
-  mChosen.clear(); if (viewMode === 'multi') mIds.forEach(id => mChosen.add(id));
+  if (viewMode === 'multi'){ mChosen.clear(); mIds.forEach(id => mChosen.add(id)) }
   mFill(); $('#mdlg').showModal();
 }
 $('#mFind').oninput = mFill;
+function mMarks(){   // 卡片上的勾選狀態與底部「開始觀看」列
+  document.querySelectorAll('[data-add]').forEach(b => { const on = mChosen.has(b.dataset.add); b.classList.toggle('on', on); b.textContent = on ? '✓' : '⊞'; b.closest('.card').classList.toggle('sel', on) });
+  $('#mSel').hidden = !mChosen.size || viewMode !== 'list';
+  $('#mSelN').textContent = '已選 ' + mChosen.size + ' 支';
+}
+function mToggleSel(id){
+  if (mChosen.has(id)) mChosen.delete(id);
+  else if (mChosen.size < mMax()) mChosen.add(id);
+  else alert('手機最多 ' + mMax() + ' 支');
+  mMarks();
+}
+$('#mSelGo').onclick = () => mOpen([...mChosen].slice(0, mMax()));
+$('#mSelClear').onclick = () => { mChosen.clear(); mMarks() };
 $('#mAdd').onclick = mPick;
 $('#mCancel').onclick = () => $('#mdlg').close();
 $('#mGo').onclick = () => {
