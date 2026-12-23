@@ -706,7 +706,6 @@ function render(){
     members().slice(0, 12).forEach(([ch]) => { const o = el('span', 'orb', initial(ch)); o.style.cssText = avStyle(ch); avatarize(o, ch); orbs.append(o) });
     b.append(orbs); root.append(b);
     root.append(sec('live', 'radio', '正在直播', lives(), () => 'live', wait ?? '目前沒有直播'));
-    const mb = el('button', 'mbtn', '⊞ 多視窗觀看'); mb.onclick = mPick; root.lastChild.querySelector('h2').append(mb);
     root.append(sec('soon', 'clock', '即將開始', upcoming(), () => 'up', wait ?? '目前沒有預約的直播'));
     root.append(liveMsgEl()); root.lastChild.id = 'liveMsg';
     setToday();
@@ -794,7 +793,6 @@ function render(){
       pf.value = pFilter; pf.onchange = e => { pFilter = e.target.value; if (pFilter) collabOnly = true; LS.set('hs_partner', pFilter); LS.set('hs_collab', collabOnly); render() }; t.append(pf);
     }
     const hb = el('button', hideWatched ? 'on' : '', '隱藏已看'); hb.onclick = () => { hideWatched = !hideWatched; LS.set('hs_hide', hideWatched); render() }; t.append(hb);
-    const mv = el('button', null, '⊞ 多視窗觀看'); mv.onclick = mPick; t.append(mv);
     s.querySelector('h2').after(t);
     root.append(s);
   }
