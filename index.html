@@ -366,9 +366,13 @@ body.v-multi #multi{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px
 .mbar2 button{flex:none;font-size:12px;padding:1px 8px;border-radius:6px;background:#1a2552}
 .mcell.main .mbar2 .mset{background:var(--acc);color:#001;font-weight:700}
 #mChat{display:flex;flex-direction:column;min-height:0;border:1.5px solid var(--line);border-radius:14px;background:#0e1633;overflow:hidden}
-#mSub{flex:none;height:132px;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;gap:4px;padding:8px 10px;text-align:center;line-height:1.45;border-bottom:1px solid var(--line)}
+#mSub{flex:none;border-bottom:1px solid var(--line)}
 #mSub[hidden]{display:none}
-#mSub .ja{font-size:15px}#mSub .zh{font-size:15px;color:#9fd0ff}
+#mSub .mh2{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;font-size:13px}
+#mSub label{margin-left:8px;font-size:12px}
+#mSub .now{height:84px;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;gap:2px;padding:4px 10px;text-align:center;line-height:1.4}
+#mSub .ja{font-size:15px}#mSub .zh{font-size:14px;color:#9fd0ff}
+#mSub.hja .ja,#mSub.hzh .zh,#mSub.off .now,#mSub.off label:not(:last-of-type){display:none}
 @media (max-width:900px) and (orientation:portrait){#mSub{display:none}}
 #mChatHead{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line)}
 #mChatHead a{margin-left:auto;color:var(--pu);font-size:12px}
@@ -482,7 +486,7 @@ body.v-list:has(#mSel:not([hidden])) main{padding-bottom:calc(150px + env(safe-a
     <div id="mTools"><button id="mAdd">＋ 加入影片</button><button id="mToggle" class="on">聊天室</button><small id="mWarn"></small></div>
     <div id="mGrid"></div>
     <aside id="mChat">
-      <div id="mSub" hidden><div class="ja"></div><div class="zh"></div></div>
+      <div id="mSub" hidden><div class="mh2"><b>字幕對照</b><span><label><input type="checkbox" data-s="showJa"> 日文</label><label><input type="checkbox" data-s="showZh"> 繁中</label><label><input type="checkbox" data-s="showSubs"> 顯示</label></span></div><div class="now"><div class="ja"></div><div class="zh"></div></div></div>
       <div id="mChatHead"><button class="mtab on" data-m="yt">YT 聊天室</button><button class="mtab" data-m="ptt">PTT</button><a id="mPop" target="_blank" rel="noopener">彈出聊天室</a></div>
       <iframe id="mYt" title="YouTube 聊天室"></iframe>
       <div id="mPtt" hidden></div>
@@ -883,14 +887,22 @@ function mAudio(){
 }
 function mSetMain(id){ mMain = id; mAudio(); mLoadChat(); mLoadSubs() }
 let mCues = [], mSubFor = '';
+function mOpts(){   // 和單一影片頁共用同一組勾選
+  document.querySelectorAll('#mSub [data-s]').forEach(b => b.checked = $('#' + b.dataset.s).checked);
+  const c = $('#mSub').classList;
+  c.toggle('hja', !$('#showJa').checked); c.toggle('hzh', !$('#showZh').checked); c.toggle('off', !$('#showSubs').checked);
+}
+document.querySelectorAll('#mSub [data-s]').forEach(b => b.onchange = () => { const o = $('#' + b.dataset.s); o.checked = b.checked; o.dispatchEvent(new Event('change')); mOpts() });
 async function mLoadSubs(){
   const id = mMain;
   if (id === mSubFor) return;
   mSubFor = id; mCues = []; $('#mSub').hidden = true;
   const c = id ? await getSubs(id) : null;
   if (id !== mMain) return;
-  mCues = c || []; $('#mSub').hidden = !mCues.length;
+  mCues = c || [];
+  $('#mSub').hidden = !mCues.length;
   $('#mSub .ja').textContent = $('#mSub .zh').textContent = '';
+  mOpts();
 }
 setInterval(() => {
   const p = mCells.get(mMain);
