@@ -1,17 +1,5 @@
 {
- "live": [
-  {
-   "id": "PmakPVK0Big",
-   "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
-   "title": "【EN】I’M BACK WITH MORE FEARS TO FATHOM!!! | Fears to Fathom® - Scratch Creek【Hyakuto Kyoko/Hololive】",
-   "status": "live",
-   "start": "2026-12-23T03:01:15Z",
-   "collab": true,
-   "partners": [
-    "Pavolia Reine Ch. hololive"
-   ]
-  }
- ],
+ "live": [],
  "upcoming": [
   {
    "id": "9imkQEoF1LI",
@@ -23,7 +11,7 @@
   {
    "id": "rfrwYabF6_w",
    "ch": "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
-   "title": "【らでピク】まったりピクロスチャレンジ！【宙科そぴあ/ホロライブ/アソビ★まわり隊！】",
+   "title": "【らでピク】まったり(?)ピクロス【宙科そぴあ/ホロライブ/アソビ★まわり隊！】",
    "status": "upcoming",
    "start": "2026-12-23T11:00:00Z"
   },
