@@ -420,6 +420,18 @@ body.v-list:has(#mSel:not([hidden])) main{padding-bottom:calc(150px + env(safe-a
 }
 #mTools button{transition:transform .1s,background .1s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #mTools button:active,#mTools button.hit{background:var(--acc);color:#001;transform:scale(.9)}
+#mGrid{grid-auto-rows:max-content}
+@media (orientation:landscape) and (max-height:600px){
+  body.v-multi header{padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:4px;flex-wrap:nowrap}
+  body.v-multi header .logo small,body.v-multi header .logo b br{display:none}
+  body.v-multi header .logo b{font-size:15px}
+  body.v-multi header .logo svg{width:26px;height:26px}
+  body.v-multi main{height:auto;min-height:100dvh;overflow:visible;padding:calc(58px + env(safe-area-inset-top)) 8px 8px}
+  body.v-multi #multi{height:auto;grid-template-rows:auto auto}
+  body.v-multi #mGrid{overflow:visible}
+  body.v-multi #mChat{position:sticky;top:calc(56px + env(safe-area-inset-top));align-self:start;height:calc(100dvh - 64px - env(safe-area-inset-top))}
+  #mTools button{width:34px;height:34px}
+}
 </style>
 </head>
 <body>
@@ -985,6 +997,7 @@ function mSync(){   // 只增刪格子，不搬動既有的 iframe（搬動會�
   if (!mIds.includes(mMain)) mMain = mIds[0] || '';
   mLabels(); mAudio(); mLayout(); mLoadChat(); mLoadSubs();
 }
+const mShort = () => matchMedia('(orientation:landscape) and (max-height:600px)').matches;
 const mPortrait = () => matchMedia('(max-width:900px) and (orientation:portrait)').matches;
 function mLayout(){
   if (viewMode !== 'multi') return;
@@ -995,7 +1008,7 @@ function mLayout(){
   $('#mBig').classList.toggle('on', mBig); g.style.alignItems = ''; for (const c of mCells.values()) c.el.style.gridColumn = c.el.style.gridRow = '';
   if (innerWidth <= 900 && innerHeight >= innerWidth){   // 直式：單欄
     g.style.gridTemplateColumns = !mChatOn || n < 2 ? 'minmax(0,1fr)' : 'minmax(0,min(100%,calc((100dvh - 320px)*8/9)))'; return }
-  const W = g.clientWidth, H = g.clientHeight, gap = 8, BAR = 33, MIN = 240;
+  const W = g.clientWidth, H = mShort() ? innerHeight - 66 : g.clientHeight, gap = 8, BAR = 33, MIN = 240;
   if (mBig && n > 1){
     const side = Math.floor(Math.max(MIN, Math.min(W * .3, ((H - gap * (n - 2)) / (n - 1) - BAR) * 16 / 9)));
     const big = Math.floor(Math.min(W - 16 - gap - side, (H - BAR) * 16 / 9));
@@ -1007,7 +1020,8 @@ function mLayout(){
   cols = Math.max(1, Math.min(cols, Math.floor((W - 16 + gap) / (MIN + gap))));
   const rows = Math.ceil(n / cols);
   let w = Math.min((W - 16 - gap * (cols - 1)) / cols, ((H - gap * (rows - 1)) / rows - BAR) * 16 / 9);
-  if (w < MIN) w = Math.min(MIN, W - 16);   // 高度不夠：維持欄數，往下捲
+  if (mShort()) w = n > 1 ? (W - gap * (cols - 1)) / cols : Math.min(W, (H - BAR) * 16 / 9);   // 矮螢幕：寬度塞滿，超出的往下捲
+  else if (w < MIN) w = Math.min(MIN, W - 16);   // 高度不夠：維持欄數，往下捲
   g.style.gridTemplateColumns = `repeat(${cols},${Math.floor(w)}px)`;
 }
 addEventListener('resize', mLayout);
@@ -1554,38 +1568,4 @@ async function loadStreams(){
     if (!Array.isArray(j)) return;
     const map = new Map(videos.map(v => [v.id, v]));
     for (const v of j) if (v && v.id) map.set(v.id, { ...map.get(v.id), ...v });
-    videos = [...map.values()]; LS.set('hs_videos', videos); render(); layoutChat();
-  } catch {}
-}
-const avatarsReady = fetch('chat/_avatars.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {})
-  .then(j => { for (const k in j) if (!avatars[k]) avatars[k] = j[k] }).catch(() => {});
-async function loadMembers(){
-  try {
-    const r = await fetch('members.json', { cache: 'no-cache' });
-    if (!r.ok) return;
-    const j = await r.json();
-    if (Array.isArray(j)){
-      roster = j.filter(m => m && m.name && m.zh).map(m => ({ name: m.name, zh: m.zh, terms: [m.ja, ...(m.alias || [])].filter(Boolean).map(plain).filter(Boolean) })).filter(m => m.terms.length);
-      for (const m of j) if (m && m.name && m.avatar) avatars[m.name] = m.avatar; render(); if (memData.length) renderMem() }
-  } catch {}
-}
-async function loadNews(){
-  try {
-    const r = await fetch('news.json', { cache: 'no-cache' });
-    if (!r.ok) return;
-    const j = await r.json();
-    if (Array.isArray(j)){ newsList = j.filter(n => n && n.title); render() }
-  } catch {}
-}
-setInterval(() => { if (viewMode === 'list' && !document.hidden && Date.now() - liveStamp > 120000) fetchLive() }, 30000);
-
-/* ---- 其他控制 ---- */
-
-(async () => {
-  await IDB.open();
-  (await IDB.keys()).forEach(k => hasSubs.add(k));
-  route(); fetchLive(); loadStreams(); loadNews(); loadMembers();
-})();
-</script>
-</body>
-</html>
+    videos = [...map.valu
