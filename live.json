@@ -1,13 +1,5 @@
 {
- "live": [
-  {
-   "id": "AgJEPWlaSA4",
-   "ch": "Mela Ch. 熱千めら‐ アソビ★まわり隊!",
-   "title": "【のじゃEnglish】通勤通学のお供に！English studyのじゃ！【ホロライブ/熱千めら】",
-   "status": "live",
-   "start": "2026-12-22T22:01:04Z"
-  }
- ],
+ "live": [],
  "upcoming": [
   {
    "id": "PmakPVK0Big",
@@ -46,13 +38,7 @@
    "ch": "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
    "title": "【#ホロクリスマス歌枠リレー】そぴサンタから歌のプレゼントですっ！！【宙科そぴあ/ホロライブ/アソビ★まわり隊！】",
    "status": "upcoming",
-   "start": "2026-12-24T08:00:00Z",
-   "collab": true,
-   "partners": [
-    "Niko Ch. 虎金妃笑虎 - FLOW GLOW",
-    "Riona Ch. 響咲リオナ - FLOW GLOW",
-    "Iroha ch. 風真いろは - holoX -"
-   ]
+   "start": "2026-12-24T08:00:00Z"
   },
   {
    "id": "XRJ-pUOo7gU",
