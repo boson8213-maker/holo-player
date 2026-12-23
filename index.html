@@ -350,7 +350,7 @@ body.v-multi .wl,body.v-multi #pageBody,body.v-multi nav.side,body.v-multi nav.b
 body.v-multi #btnBack{display:grid}
 body.v-multi header .tools{margin-left:auto}
 body.v-multi main{height:100vh;height:100dvh;max-width:none;padding:calc(92px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
-body.v-multi #multi{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto minmax(0,1fr);gap:8px 12px;height:100%}
+body.v-multi #multi{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px);grid-template-rows:auto minmax(0,1fr);gap:8px 12px;height:100%}
 #multi.nochat{grid-template-columns:minmax(0,1fr)!important}
 #multi.nochat #mChat{display:none}
 #mTools{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -366,6 +366,10 @@ body.v-multi #multi{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-
 .mbar2 button{flex:none;font-size:12px;padding:1px 8px;border-radius:6px;background:#1a2552}
 .mcell.main .mbar2 .mset{background:var(--acc);color:#001;font-weight:700}
 #mChat{display:flex;flex-direction:column;min-height:0;border:1.5px solid var(--line);border-radius:14px;background:#0e1633;overflow:hidden}
+#mSub{flex:none;height:132px;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;gap:4px;padding:8px 10px;text-align:center;line-height:1.45;border-bottom:1px solid var(--line)}
+#mSub[hidden]{display:none}
+#mSub .ja{font-size:15px}#mSub .zh{font-size:15px;color:#9fd0ff}
+@media (max-width:900px) and (orientation:portrait){#mSub{display:none}}
 #mChatHead{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line)}
 #mChatHead a{margin-left:auto;color:var(--pu);font-size:12px}
 #mYt{flex:1;min-height:0;width:100%;border:0}
@@ -388,10 +392,12 @@ body.v-list:has(#mSel:not([hidden])) main{padding-bottom:calc(150px + env(safe-a
 @media (max-width:900px){
   body.v-multi main{padding:calc(62px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))}
   body.v-multi header{flex-wrap:nowrap;padding:8px 12px}
+}
+@media (max-width:900px) and (orientation:portrait){
   body.v-multi #multi{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
   #multi.nochat{grid-template-rows:auto minmax(0,1fr)!important}
-  #mGrid{overflow:visible}
-  #multi.nochat #mGrid{overflow-y:auto}
+  #mGrid{overflow-y:auto;max-height:calc(100dvh - 300px)}
+  #multi.nochat #mGrid{max-height:none}
 }
 .mtab{padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px}
 .mtab.on{border-color:var(--acc);color:var(--acc)}
@@ -476,6 +482,7 @@ body.v-list:has(#mSel:not([hidden])) main{padding-bottom:calc(150px + env(safe-a
     <div id="mTools"><button id="mAdd">＋ 加入影片</button><button id="mToggle" class="on">聊天室</button><small id="mWarn"></small></div>
     <div id="mGrid"></div>
     <aside id="mChat">
+      <div id="mSub" hidden><div class="ja"></div><div class="zh"></div></div>
       <div id="mChatHead"><button class="mtab on" data-m="yt">YT 聊天室</button><button class="mtab" data-m="ptt">PTT</button><a id="mPop" target="_blank" rel="noopener">彈出聊天室</a></div>
       <iframe id="mYt" title="YouTube 聊天室"></iframe>
       <div id="mPtt" hidden></div>
@@ -874,7 +881,24 @@ function mAudio(){
     try { if (main){ c.player.unMute(); c.player.playVideo() } else c.player.mute() } catch {}
   }
 }
-function mSetMain(id){ mMain = id; mAudio(); mLoadChat() }
+function mSetMain(id){ mMain = id; mAudio(); mLoadChat(); mLoadSubs() }
+let mCues = [], mSubFor = '';
+async function mLoadSubs(){
+  const id = mMain;
+  if (id === mSubFor) return;
+  mSubFor = id; mCues = []; $('#mSub').hidden = true;
+  const c = id ? await getSubs(id) : null;
+  if (id !== mMain) return;
+  mCues = c || []; $('#mSub').hidden = !mCues.length;
+  $('#mSub .ja').textContent = $('#mSub .zh').textContent = '';
+}
+setInterval(() => {
+  const p = mCells.get(mMain);
+  if (viewMode !== 'multi' || !mCues.length || !p || !p.ready) return;
+  let i; try { i = findCue(p.player.getCurrentTime(), mCues) } catch { return }
+  const c = mCues[i];
+  for (const k of ['ja', 'zh']){ const e = $('#mSub .' + k), t = c ? c[k] || '' : ''; if (e.textContent !== t) e.textContent = t }
+}, 300);
 function mLabels(){
   for (const [id, c] of mCells){
     const v = byId(id), s = c.el.querySelector('.mbar2 span');
@@ -900,22 +924,21 @@ function mSync(){   // 只增刪格子，不搬動既有的 iframe（搬動會�
   for (const [id, c] of mCells) if (!mIds.includes(id)){ try { c.player.destroy() } catch {} c.el.remove(); mCells.delete(id) }
   for (const id of mIds) if (!mCells.has(id)) mMake(id);
   if (!mIds.includes(mMain)) mMain = mIds[0] || '';
-  mLabels(); mAudio(); mLayout(); mLoadChat();
+  mLabels(); mAudio(); mLayout(); mLoadChat(); mLoadSubs();
 }
 function mLayout(){
   if (viewMode !== 'multi') return;
   const g = $('#mGrid'), n = mCells.size; if (!n) return;
   $('#mWarn').textContent = n > 6 ? '畫面較多，可能會卡頓' : '';
-  if (innerWidth <= 900){ g.style.gridTemplateColumns = 'minmax(0,1fr)'; const solo = !mChatOn; 
-    g.style.gridTemplateColumns = solo ? 'minmax(0,1fr)' : `minmax(0,${n > 1 ? 'min(100%,calc((100dvh - 320px)*8/9))' : '1fr'})`; return }
-  const W = g.clientWidth, H = g.clientHeight, gap = 8, BAR = 33, MIN = 360;   // 360 寬 ≈ 200 高，YouTube 嵌入播放器的最小尺寸
-  let best = 0, cols = 1;
-  for (let k = 1; k <= n; k++){
-    const rows = Math.ceil(n / k), w = Math.min((W - gap * (k - 1)) / k, ((H - gap * (rows - 1)) / rows - BAR) * 16 / 9);
-    if (w > best){ best = w; cols = k }
-  }
-  if (best < MIN){ cols = Math.max(1, Math.min(n, Math.floor((W - 16 + gap) / (MIN + gap)))); best = (W - 16 - gap * (cols - 1)) / cols }
-  g.style.gridTemplateColumns = `repeat(${cols},${Math.floor(best)}px)`;
+  if (innerWidth <= 900 && innerHeight >= innerWidth){   // 直式：單欄
+    g.style.gridTemplateColumns = !mChatOn || n < 2 ? 'minmax(0,1fr)' : 'minmax(0,min(100%,calc((100dvh - 320px)*8/9)))'; return }
+  const W = g.clientWidth, H = g.clientHeight, gap = 8, BAR = 33, MIN = 240;
+  let cols = Math.ceil(Math.sqrt(n));   // 2→2欄、3–4→2欄、5–9→3欄
+  cols = Math.max(1, Math.min(cols, Math.floor((W - 16 + gap) / (MIN + gap))));
+  const rows = Math.ceil(n / cols);
+  let w = Math.min((W - 16 - gap * (cols - 1)) / cols, ((H - gap * (rows - 1)) / rows - BAR) * 16 / 9);
+  if (w < MIN) w = Math.min(MIN, W - 16);   // 高度不夠：維持欄數，往下捲
+  g.style.gridTemplateColumns = `repeat(${cols},${Math.floor(w)}px)`;
 }
 addEventListener('resize', mLayout);
 
@@ -1374,13 +1397,17 @@ setInterval(() => syncPtt(false), 500);
 
 function applyTr(){ $('#subs').classList.toggle('tr', trOn); $('#btnTr').classList.toggle('on', trOn); scrollCue(actIdx, 'auto') }
 $('#btnTr').onclick = () => { trOn = !trOn; LS.set('hs_tr', trOn); applyTr() };
-async function loadSubs(id){
+async function getSubs(id){
   let c = null;
   try {   // 先讀網站上的 subs/<影片ID>.json（所有裝置都看得到），沒有才用本機匯入的
     const r = await fetch('subs/' + id + '.json', { cache: 'no-cache' });
     if (r.ok){ const j = await r.json(); c = (Array.isArray(j) ? j.find(x => x.id === id) : j)?.cues || null }
   } catch {}
   if (!c) c = await IDB.get(id);
+  return c;
+}
+async function loadSubs(id){
+  const c = await getSubs(id);
   if (id !== curId) return;
   cues = c || []; cueEls = []; actIdx = -1;
   const body = $('#subBody'); body.textContent = '';
@@ -1403,10 +1430,10 @@ async function loadSubs(id){
   });
   body.append(frag);
 }
-function findCue(t){
-  let lo = 0, hi = cues.length - 1, ans = -1;
-  while (lo <= hi){ const m = (lo + hi) >> 1; if (cues[m].s <= t){ ans = m; lo = m + 1 } else hi = m - 1 }
-  return ans >= 0 && t <= cues[ans].e + 1.5 ? ans : -1;
+function findCue(t, list = cues){
+  let lo = 0, hi = list.length - 1, ans = -1;
+  while (lo <= hi){ const m = (lo + hi) >> 1; if (list[m].s <= t){ ans = m; lo = m + 1 } else hi = m - 1 }
+  return ans >= 0 && t <= list[ans].e + 1.5 ? ans : -1;
 }
 setInterval(() => {
   if (!cues.length || !player || !player.getCurrentTime) return;
