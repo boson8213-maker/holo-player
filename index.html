@@ -371,6 +371,7 @@ body.v-multi #multi{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-
 #mYt{flex:1;min-height:0;width:100%;border:0}
 #mPtt{flex:1;min-height:0;overflow-y:auto;padding:6px 0}
 #mYt[hidden],#mPtt[hidden]{display:none}
+#mYt[hidden],.mtab[hidden]{display:none}
 #mList label{display:flex;gap:8px;padding:6px 0;font-size:14px;align-items:flex-start}
 #mList{max-height:45vh;overflow-y:auto;margin:8px 0}
 #mUrl{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
@@ -473,6 +474,7 @@ body.v-multi #multi{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-
 
 <dialog id="mdlg">
   <b>多視窗觀看</b> <small id="mLimit" style="color:var(--mute)"></small>
+  <input id="mFind" type="search" placeholder="搜尋資料庫影片（成員、標題）" style="display:block;width:100%;margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px">
   <div id="mList"></div>
   <input id="mUrl" placeholder="也可以貼 YouTube 網址（多個用空格分開）">
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
@@ -776,6 +778,7 @@ function render(){
       pf.value = pFilter; pf.onchange = e => { pFilter = e.target.value; if (pFilter) collabOnly = true; LS.set('hs_partner', pFilter); LS.set('hs_collab', collabOnly); render() }; t.append(pf);
     }
     const hb = el('button', hideWatched ? 'on' : '', '隱藏已看'); hb.onclick = () => { hideWatched = !hideWatched; LS.set('hs_hide', hideWatched); render() }; t.append(hb);
+    const mv = el('button', null, '⊞ 多視窗觀看'); mv.onclick = mPick; t.append(mv);
     s.querySelector('h2').after(t);
     root.append(s);
   }
@@ -861,7 +864,7 @@ function mSetMain(id){ mMain = id; mAudio(); mLoadChat() }
 function mLabels(){
   for (const [id, c] of mCells){
     const v = byId(id), s = c.el.querySelector('.mbar2 span');
-    s.textContent = (c.ended ? '【已下播】' : '') + mName(id); s.title = v ? v.title || '' : '';
+    s.textContent = (c.ended ? (isStream(id) ? '【已下播】' : '【播畢】') : '') + mName(id); s.title = v ? v.title || '' : '';
   }
 }
 function mMake(id){
@@ -905,9 +908,11 @@ addEventListener('resize', mLayout);
 async function mLoadChat(){
   const id = mMain;
   if (viewMode !== 'multi' || !mChatOn || !id) return;
-  $('#mYt').hidden = mTab !== 'yt'; $('#mPtt').hidden = mTab !== 'ptt'; $('#mPop').hidden = mTab !== 'yt';
-  document.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === mTab));
-  if (mTab === 'yt'){
+  const tab = isStream(id) ? mTab : 'ptt';   // 存檔沒有 YouTube 即時聊天室，只顯示 PTT
+  $('#mYt').hidden = tab !== 'yt'; $('#mPtt').hidden = tab !== 'ptt'; $('#mPop').hidden = tab !== 'yt';
+  document.querySelectorAll('[data-m]').forEach(b => { b.hidden = b.dataset.m === 'yt' && !isStream(id); b.classList.toggle('on', b.dataset.m === tab) });
+  if (tab !== 'yt' && mChatFor){ mChatFor = ''; mFrame('about:blank') }
+  if (tab === 'yt'){
     if (mChatFor === id) return;
     mChatFor = id; $('#mPop').href = 'https://www.youtube.com/live_chat?is_popout=1&v=' + id;
     mFrame('https://www.youtube.com/live_chat?v=' + id + '&embed_domain=' + encodeURIComponent(location.hostname) + '&dark_theme=1');
@@ -934,24 +939,34 @@ function mOpen(ids){
   if (viewMode === 'multi'){ history.replaceState(history.state, '', h); route() }
   else { pushed = true; location.hash = h }
 }
-function mPick(){
-  const max = mMax(), list = $('#mList'); list.textContent = ''; $('#mUrl').value = '';
-  $('#mLimit').textContent = max === Infinity ? '' : '手機最多 ' + max + ' 支';
-  const now = viewMode === 'multi' ? mIds : [];
-  const all = [...new Set([...now, ...lives().map(v => v.id), ...upcoming().map(v => v.id)])];
-  for (const id of all){
-    const v = byId(id) || { id }, l = el('label'), c = el('input'); c.type = 'checkbox'; c.value = id; c.checked = now.includes(id);
+const mChosen = new Set();
+const isStream = id => liveList.some(v => v.id === id);
+function mFill(){   // 直播中／預約排前面，接著是資料庫（最新 50 支；更舊的用搜尋找）
+  const list = $('#mList'), max = mMax(), q = $('#mFind').value.trim().toLowerCase(); list.textContent = '';
+  const ok = v => !q || ((v.title || v.id) + ' ' + (v.ch || '')).toLowerCase().includes(q);
+  const row = id => {
+    const v = byId(id) || { id }, l = el('label'), c = el('input'); c.type = 'checkbox'; c.value = id; c.checked = mChosen.has(id);
+    c.onchange = () => { if (!c.checked) mChosen.delete(id); else if (mChosen.size < max) mChosen.add(id); else c.checked = false };
     const tag = v.status === 'live' ? '🔴 ' : v.status === 'upcoming' ? '預約 ' : '';
-    l.append(c, el('span', null, tag + [v.ch, v.title || id].filter(Boolean).join('｜'))); list.append(l);
-  }
-  if (!all.length) list.append(el('div', 'nosub', '目前沒有直播，可以在下面貼網址'));
-  list.onchange = e => { if (list.querySelectorAll(':checked').length > max) e.target.checked = false };
-  $('#mdlg').showModal();
+    l.append(c, el('span', null, tag + [v.ch, v.title || id, fmtDate(v.upload_date)].filter(Boolean).join('｜'))); list.append(l);
+  };
+  const S = [...lives(), ...upcoming()].filter(ok).map(v => v.id);
+  const A = videos.filter(v => !isStream(v.id) && ok(v)).sort((x, y) => (y.upload_date || '').localeCompare(x.upload_date || '')).slice(0, 50).map(v => v.id);
+  const picked = [...mChosen].filter(id => !S.includes(id) && !A.includes(id) && ok(byId(id) || { id }));
+  [...picked, ...S, ...A].forEach(row);
+  if (!list.firstChild) list.append(el('div', 'nosub', q ? '找不到影片' : '目前沒有影片，可以在下面貼網址'));
 }
+function mPick(){
+  const max = mMax(); $('#mUrl').value = ''; $('#mFind').value = '';
+  $('#mLimit').textContent = max === Infinity ? '' : '手機最多 ' + max + ' 支';
+  mChosen.clear(); if (viewMode === 'multi') mIds.forEach(id => mChosen.add(id));
+  mFill(); $('#mdlg').showModal();
+}
+$('#mFind').oninput = mFill;
 $('#mAdd').onclick = mPick;
 $('#mCancel').onclick = () => $('#mdlg').close();
 $('#mGo').onclick = () => {
-  const picked = [...$('#mList').querySelectorAll(':checked')].map(c => c.value);
+  const picked = [...mChosen];
   const typed = parseInput($('#mUrl').value.trim().split(/[\s,]+/).join('\n')).map(v => v.id);
   const ids = [...new Set([...picked, ...typed])].slice(0, mMax());
   if (!ids.length) return;
@@ -963,7 +978,7 @@ $('#mToggle').onclick = () => {
   mLayout();
 };
 document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mTab = b.dataset.m; mLoadChat() });
-setInterval(() => { if (viewMode === 'multi' && mTab === 'ptt' && !document.hidden) mLoadChat() }, 60000);
+setInterval(() => { if (viewMode === 'multi' && (mTab === 'ptt' || !isStream(mMain)) && !document.hidden) mLoadChat() }, 60000);
 
 /* ---- YouTube player ---- */
 const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s);
