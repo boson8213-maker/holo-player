@@ -319,6 +319,30 @@ body.v-list #dm{display:none}
   body.v-watch #memBody .mtx{margin-top:1px;font-size:13px;line-height:1.4}
   body.v-watch .ctab{padding:2px 9px;margin-right:4px;font-size:12px}
 }
+/* ---------- 電腦版播放頁（寬螢幕）：左右兩欄填滿一個畫面，只有字幕清單／留言框內捲動 ---------- */
+@media (min-width:901px) and (min-height:500px){
+  body.v-watch:not(.theater) main{height:100vh;height:100dvh;padding-bottom:14px;overflow-y:auto}
+  body.v-watch:not(.theater) .wl{height:100%;grid-template-rows:minmax(0,1fr);align-items:stretch}
+  body.v-watch:not(.theater) .wl>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto auto minmax(90px,1fr);column-gap:12px;min-width:0;min-height:0}
+  body.v-watch:not(.theater) #stage{grid-area:1/1/2/-1;justify-self:center;width:min(100%,calc((100dvh - 320px)*16/9))}
+  body.v-watch:not(.theater) #now{grid-area:2/1;padding-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.v-watch:not(.theater) #nowMeta{grid-area:3/1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.v-watch:not(.theater) #ctrl{grid-area:2/2/4/3;align-self:center;flex-wrap:nowrap;margin:0;padding:8px 0 0}
+  body.v-watch:not(.theater) #btnAuto{display:none}  /* 一屏版面不會捲動，自動縮小用不到 */
+  body.v-watch:not(.theater) #err{grid-area:4/1/5/-1}
+  body.v-watch:not(.theater) #subs{grid-area:5/1/6/-1;align-self:start;max-height:100%;min-height:0;overflow-y:auto}
+  body.v-watch:not(.theater) #subs:not([hidden]){display:flex;flex-direction:column}
+  body.v-watch:not(.theater) #subHead,body.v-watch:not(.theater) #subNow{flex:none}
+  body.v-watch:not(.theater) #subNow{min-height:84px;padding:10px 14px}
+  body.v-watch:not(.theater) #subNow:has(#subMsg:not(:empty)){min-height:0;padding:4px}
+  body.v-watch:not(.theater) #subMsg.nosub{padding:6px}
+  body.v-watch:not(.theater) #subs.tr:not(.off){align-self:stretch}
+  body.v-watch:not(.theater) #subs.tr:not(.off) #subBody{flex:1;min-height:60px;max-height:none}
+  body.v-watch:not(.theater) .rc{min-height:0}
+  @media (max-height:800px){body.v-watch:not(.theater) #subs.tr #subNow{display:none}}  /* 矮螢幕：逐字稿本身會標示目前這句 */
+  body.v-watch:not(.theater) #ptt:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column}
+  body.v-watch:not(.theater) :is(#pttBody,#memBody,#sumBody,#ytChat){flex:1;min-height:0;height:auto}
+}
 </style>
 </head>
 <body>
