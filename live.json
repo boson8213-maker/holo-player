@@ -1,17 +1,18 @@
 {
- "live": [],
- "upcoming": [
+ "live": [
   {
    "id": "PmakPVK0Big",
    "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
    "title": "【EN】I’M BACK WITH MORE FEARS TO FATHOM!!! | Fears to Fathom® - Scratch Creek【Hyakuto Kyoko/Hololive】",
-   "status": "upcoming",
-   "start": "2026-12-23T03:00:00Z",
+   "status": "live",
+   "start": "2026-12-23T03:01:15Z",
    "collab": true,
    "partners": [
     "Pavolia Reine Ch. hololive"
    ]
-  },
+  }
+ ],
+ "upcoming": [
   {
    "id": "9imkQEoF1LI",
    "ch": "Mela Ch. 熱千めら‐ アソビ★まわり隊!",
