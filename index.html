@@ -1568,4 +1568,39 @@ async function loadStreams(){
     if (!Array.isArray(j)) return;
     const map = new Map(videos.map(v => [v.id, v]));
     for (const v of j) if (v && v.id) map.set(v.id, { ...map.get(v.id), ...v });
-    videos = [...map.valu
+    videos = [...map.values()]; LS.set('hs_videos', videos); render(); layoutChat();
+  } catch {}
+}
+const avatarsReady = fetch('chat/_avatars.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {})
+  .then(j => { for (const k in j) if (!avatars[k]) avatars[k] = j[k] }).catch(() => {});
+async function loadMembers(){
+  try {
+    const r = await fetch('members.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (Array.isArray(j)){
+      roster = j.filter(m => m && m.name && m.zh).map(m => ({ name: m.name, zh: m.zh, terms: [m.ja, ...(m.alias || [])].filter(Boolean).map(plain).filter(Boolean) })).filter(m => m.terms.length);
+      for (const m of j) if (m && m.name && m.avatar) avatars[m.name] = m.avatar; render(); if (memData.length) renderMem() }
+  } catch {}
+}
+async function loadNews(){
+  try {
+    const r = await fetch('news.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (Array.isArray(j)){ newsList = j.filter(n => n && n.title); render() }
+  } catch {}
+}
+setInterval(() => { if (viewMode === 'list' && !document.hidden && Date.now() - liveStamp > 120000) fetchLive() }, 30000);
+
+/* ---- 其他控制 ---- */
+
+(async () => {
+  await IDB.open();
+  (await IDB.keys()).forEach(k => hasSubs.add(k));
+  route(); fetchLive(); loadStreams(); loadNews(); loadMembers();
+})();
+</script>
+</body>
+</html>
+
