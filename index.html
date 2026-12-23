@@ -408,6 +408,16 @@ body.v-list:has(#mSel:not([hidden])) main{padding-bottom:calc(150px + env(safe-a
 .mtab{padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:#121b3d;font-size:13px}
 .mtab.on{border-color:var(--acc);color:var(--acc)}
 @media (max-width:719px){body.v-multi header .logo small{display:none}body.v-multi header .logo b br{display:none}body.v-multi header .logo b{font-size:15px}}
+#mTools button{width:40px;height:40px;padding:0;display:grid;place-items:center}
+#mTools button[hidden]{display:none}
+#mTools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mtab[data-m="sub"]{display:none}
+@media (max-width:900px) and (orientation:portrait){
+  #mTools #mAdd,#mTools #mToggle{display:none}
+  .mtab[data-m="sub"]:not([hidden]){display:block}
+  #mChat.sub #mSub:not([hidden]){display:flex;flex-direction:column;flex:1;min-height:0;order:1;border:0}
+  #mChat.sub #mSub .now{flex:1;min-height:0;height:auto}
+}
 </style>
 </head>
 <body>
@@ -485,11 +495,11 @@ body.v-list:has(#mSel:not([hidden])) main{padding-bottom:calc(150px + env(safe-a
   <div id="pageBody"></div>
   <div id="mSel" hidden><span id="mSelN"></span><button id="mSelClear">取消</button><button id="mSelGo">⊞ 開始觀看</button></div>
   <div id="multi">
-    <div id="mTools"><button id="mAdd">＋ 加入影片</button><button id="mToggle" class="on">聊天室</button><button id="mBig">一大多小</button><button id="mPlay">▶ 全部播放</button><button id="mPause">⏸ 全部暫停</button><button id="mSyncBtn">⇆ 同步對時</button><button id="mFine">微調</button><button id="mKeep" hidden>記住目前位置</button><small id="mWarn"></small></div>
+    <div id="mTools"><button id="mAdd" title="加入影片" aria-label="加入影片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="mToggle" class="on" title="聊天室" aria-label="聊天室"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button><button id="mBig" title="一大多小" aria-label="一大多小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h12v16H3zM18 4h3v7h-3zM18 13h3v7h-3z"/></svg></button><button id="mPlay" title="全部播放" aria-label="全部播放"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></button><button id="mPause" title="全部暫停" aria-label="全部暫停"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg></button><button id="mSyncBtn" title="同步對時" aria-label="同步對時"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l4 4-4 4M21 7H3M7 21l-4-4 4-4M3 17h18"/></svg></button><button id="mFine" title="微調" aria-label="微調"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6"/></svg></button><button id="mKeep" hidden>記住目前位置</button><small id="mWarn"></small></div>
     <div id="mGrid"></div>
     <aside id="mChat">
       <div id="mSub" hidden><div class="mh2"><b>字幕對照</b><span><label><input type="checkbox" data-s="showJa"> 日文</label><label><input type="checkbox" data-s="showZh"> 繁中</label><label><input type="checkbox" data-s="showSubs"> 顯示</label></span></div><div class="now"><div class="ja"></div><div class="zh"></div></div></div>
-      <div id="mChatHead"><button class="mtab on" data-m="yt">YT 聊天室</button><button class="mtab" data-m="ptt">PTT</button><a id="mPop" target="_blank" rel="noopener">彈出聊天室</a></div>
+      <div id="mChatHead"><button class="mtab on" data-m="yt">YT 聊天室</button><button class="mtab" data-m="ptt">PTT</button><button class="mtab" data-m="sub" hidden>字幕</button><a id="mPop" target="_blank" rel="noopener">彈出聊天室</a></div>
       <iframe id="mYt" title="YouTube 聊天室"></iframe>
       <div id="mPtt" hidden></div>
     </aside>
@@ -933,7 +943,7 @@ async function mLoadSubs(){
   mCues = c || [];
   $('#mSub').hidden = !mCues.length;
   $('#mSub .ja').textContent = $('#mSub .zh').textContent = '';
-  mOpts();
+  mOpts(); mLoadChat();
 }
 setInterval(() => {
   const p = mCells.get(mMain);
@@ -974,8 +984,11 @@ function mSync(){   // 只增刪格子，不搬動既有的 iframe（搬動會�
   if (!mIds.includes(mMain)) mMain = mIds[0] || '';
   mLabels(); mAudio(); mLayout(); mLoadChat(); mLoadSubs();
 }
+const mPortrait = () => matchMedia('(max-width:900px) and (orientation:portrait)').matches;
 function mLayout(){
   if (viewMode !== 'multi') return;
+  if (mPortrait() && !mChatOn) $('#mToggle').onclick();   // 直式沒有聊天室按鈕，固定顯示
+  else mLoadChat();
   const g = $('#mGrid'), n = mCells.size; if (!n) return;
   $('#mWarn').textContent = n > 6 ? '畫面較多，可能會卡頓' : '';
   $('#mBig').classList.toggle('on', mBig); g.style.alignItems = ''; for (const c of mCells.values()) c.el.style.gridColumn = c.el.style.gridRow = '';
@@ -1001,10 +1014,12 @@ addEventListener('resize', mLayout);
 async function mLoadChat(){
   const id = mMain;
   if (viewMode !== 'multi' || !mChatOn || !id) return;
-  const tab = isStream(id) ? mTab : 'ptt';   // 存檔沒有 YouTube 即時聊天室，只顯示 PTT
+  const tab = mTab === 'sub' && mPortrait() && mCues.length ? 'sub' : isStream(id) && mTab !== 'ptt' ? 'yt' : 'ptt';
+  $('#mChat').classList.toggle('sub', tab === 'sub');   // 存檔沒有 YouTube 即時聊天室，只顯示 PTT
   $('#mYt').hidden = tab !== 'yt'; $('#mPtt').hidden = tab !== 'ptt'; $('#mPop').hidden = tab !== 'yt';
-  document.querySelectorAll('[data-m]').forEach(b => { b.hidden = b.dataset.m === 'yt' && !isStream(id); b.classList.toggle('on', b.dataset.m === tab) });
+  document.querySelectorAll('[data-m]').forEach(b => { b.hidden = (b.dataset.m === 'yt' && !isStream(id)) || (b.dataset.m === 'sub' && !mCues.length); b.classList.toggle('on', b.dataset.m === tab) });
   if (tab !== 'yt' && mChatFor){ mChatFor = ''; mFrame('about:blank') }
+  if (tab === 'sub') return;
   if (tab === 'yt'){
     if (mChatFor === id) return;
     mChatFor = id; $('#mPop').href = 'https://www.youtube.com/live_chat?is_popout=1&v=' + id;
