@@ -329,6 +329,10 @@ def apply_collab(m, chid, vids):
         x = m.get(v.get("id"))
         if not x:
             continue
+        t = v.get("topic_id")   # Holodex 主題（遊戲實況通常是遊戲名），網頁找同系列用
+        if t and x.get("topic") != t:
+            x["topic"] = t
+            n += 1
         ps = []
         for c in v.get("mentions") or []:
             if c.get("id") != chid and c.get("type") != "subber" and c.get("name") and c["name"] not in ps:
@@ -349,6 +353,8 @@ def update_collab(m, state, chids):   # m：影片 ID -> 影片（存檔與直�
     if not HDX_KEY:
         print("Holodex：沒有 HOLODEX_KEY，略過聯動偵測")
         return
+    if state.get("hdx_topic") != 1:   # 第一次加入主題欄位：舊影片重新分批掃一遍
+        state["hdx"], state["hdx_topic"] = {}, 1
     cur = state.setdefault("hdx", {})
     n = pages = 0
     for chid in chids.values():
@@ -371,7 +377,7 @@ def update_collab(m, state, chids):   # m：影片 ID -> 影片（存檔與直�
                 break
         except Exception as e:
             print("Holodex 略過：", type(e).__name__, e, file=sys.stderr)
-    print(f"Holodex：查 {pages} 頁，聯動標記更新 {n} 支")
+    print(f"Holodex：查 {pages} 頁，聯動／主題更新 {n} 支")
 
 
 def hdx_get(path, **q):
