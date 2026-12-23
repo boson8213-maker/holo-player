@@ -10,35 +10,40 @@
    "collab": true,
    "partners": [
     "Kaela Kovalskia Ch. hololive"
-   ]
+   ],
+   "topic": "Spelunky"
   },
   {
    "id": "uvDbq6opDdA",
    "ch": "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
    "title": "【#ホロクリスマス歌枠リレー】そぴサンタから歌のプレゼントですっ！！【宙科そぴあ/ホロライブ/アソビ★まわり隊！】",
    "status": "upcoming",
-   "start": "2026-12-24T08:00:00Z"
+   "start": "2026-12-24T08:00:00Z",
+   "topic": "singing"
   },
   {
    "id": "_vCt0SbC-EA",
    "ch": "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
    "title": "【#ホロクリスマス歌枠リレー】　お歌をお届け！！【鈴鳴つづり/ホロライブ/アソビ★まわり隊！】 #ホロライブ #アソビまわり隊  #つづり配達中",
    "status": "upcoming",
-   "start": "2026-12-24T09:40:00Z"
+   "start": "2026-12-24T09:40:00Z",
+   "topic": "singing"
   },
   {
    "id": "nlXS123lrAQ",
    "ch": "Mela Ch. 熱千めら‐ アソビ★まわり隊!",
    "title": "【🔒メン限】おぬしらにクリスマスプレゼントなのじゃ🎅",
    "status": "upcoming",
-   "start": "2026-12-24T10:00:00Z"
+   "start": "2026-12-24T10:00:00Z",
+   "topic": "membersonly"
   },
   {
    "id": "XRJ-pUOo7gU",
    "ch": "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
    "title": "【フリーチャット】そぴあのお知らせ掲示板【宙科そぴあ/ホロライブ/アソビ★まわり隊！】",
    "status": "upcoming",
-   "start": "2028-06-12T15:00:00Z"
+   "start": "2028-06-12T15:00:00Z",
+   "topic": "FreeChat"
   }
  ]
 }
