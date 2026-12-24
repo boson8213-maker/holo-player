@@ -164,7 +164,8 @@ def details(ids):
             out.append({
                 "id": x["id"], "title": sn["title"], "status": sn["liveBroadcastContent"], "live": bool(L),
                 "start": (L and (L.get("actualStartTime") or L.get("scheduledStartTime"))) or sn["publishedAt"],
-                "duration_sec": iso_sec(x["contentDetails"]["duration"]),
+                "duration_sec": iso_sec(x.get("contentDetails", {}).get("duration")),
+                "no_dur": "duration" not in x.get("contentDetails", {}),
                 "cat": sn.get("categoryId"),
             })
     return out
@@ -804,6 +805,12 @@ def main():
                 if v["id"] not in tracked and v["id"] not in prev_ids:
                     events.append(("upcoming", v, owner[v["id"]]))
         else:
+            if v["no_dur"]:            # 剛下播、處理中等情況 API 暫時不給長度：先不收，下次再查
+                print(f"暫時沒有影片長度，下次再查：{v['id']}")
+                if v["id"] in old_rows:      # 原本在追蹤的直播先留在清單，下次才查得到
+                    old = old_rows[v["id"]]
+                    (live if v["id"] in old_live else upcoming).append(old)
+                continue
             seen.add(v["id"])
             if v["live"] or not ONLY_LIVE:
                 if v["id"] in tracked:
