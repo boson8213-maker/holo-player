@@ -21,7 +21,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODEL: ${{ vars.GROQ_MODEL }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_MODELS: ${{ vars.GEMINI_MODELS }}
           SUMMARY_MAX: ${{ vars.SUMMARY_MAX || '2' }}
           SUMMARY_HOURS: ${{ vars.SUMMARY_HOURS || '4' }}
           HOLODEX_PAGES: ${{ vars.HOLODEX_PAGES || '6' }}
@@ -35,6 +35,7 @@ jobs:
           [ -f members.json ] && git add members.json
           [ -d ptt ] && git add ptt
           [ -d chat ] && git add chat
+          [ -d clips ] && git add clips
           git diff --cached --quiet && exit 0
           git commit -m "update live data"
           git push
