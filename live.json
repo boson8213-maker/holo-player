@@ -2,18 +2,25 @@
  "live": [],
  "upcoming": [
   {
+   "id": "E3JaTRgl1v8",
+   "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
+   "title": "【EN&JP】Japanese-style Christmas Party!! 一緒にクリスマスを楽しもう！ 【Hyakuto Kyoko/Hololive】",
+   "status": "upcoming",
+   "start": "2026-12-25T03:00:00Z"
+  },
+  {
    "id": "WzIIgU45u-M",
    "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
    "title": "【お知らせあり】アソビ★まわり隊！初のオフコラボだ～！！クリスマスパーティ一緒にやるよーー！！ 【百灯キョーコ/ホロライブ/アソビ★まわり隊！】",
    "status": "upcoming",
    "start": "2026-12-25T10:00:00Z",
-   "topic": "announce",
    "collab": true,
    "partners": [
-    "Mela Ch. 熱千めら‐ アソビ★まわり隊!",
     "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
-    "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!"
-   ]
+    "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
+    "Mela Ch. 熱千めら‐ アソビ★まわり隊!"
+   ],
+   "topic": "announce"
   },
   {
    "id": "oH10Bd3oK7I",
@@ -23,8 +30,8 @@
    "start": "2026-12-25T11:00:00Z",
    "collab": true,
    "partners": [
-    "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
     "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
+    "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
     "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!"
    ]
   },
