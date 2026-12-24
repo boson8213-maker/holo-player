@@ -49,6 +49,7 @@ SUMMARY_HOURS = float(os.environ.get("SUMMARY_HOURS") or "4")
 SUMMARY_MAX_SEC = int(os.environ.get("SUMMARY_MAX_SEC") or "9000")   # 超過這個長度（秒）就分段摘要：光聲音就接近每分鐘 token 上限
 SUMMARY_TOKENS = 210000   # 單支影片的目標輸入 token（免費層上限每分鐘 25 萬，留一點餘裕）
 CHAT_MAX = int(os.environ.get("CHAT_MAX", "100"))
+CLIPS_MAX = int(os.environ.get("CLIPS_MAX") or "40")
 HDX_PAGES = int(os.environ.get("HOLODEX_PAGES", "6"))
 jdump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 # 與網頁 index.html 裡的 MUSIC_RE 保持一致
@@ -451,6 +452,48 @@ def update_chat(m, state, chids, now):
     print(f"成員留言：查 {len(todo)} 支，{n} 支有留言")
 
 
+def update_clips(m, state, now):
+    """Holodex 中文翻譯剪輯 -> clips/<原直播ID>.json。沒查過的新存檔優先；14 天內的每天重查；一次最多 CLIPS_MAX 支。"""
+    if not HDX_KEY:
+        return
+    done = state.setdefault("clips", {})   # 影片 ID -> 上次查詢時間（秒）
+    ts = now.timestamp()
+    recent = lambda x: parse_t(x["start"]) > now - timedelta(days=14)
+    todo = sorted((x for x in m.values() if x.get("start") and (x["id"] not in done or (recent(x) and ts - done[x["id"]] > 86400))),
+                  key=lambda x: (recent(x), x["start"]), reverse=True)[:CLIPS_MAX]
+    os.makedirs(P("clips"), exist_ok=True)
+    n = 0
+    for x in todo:
+        old = {c["id"]: c for c in read(f"clips/{x['id']}.json", [])}
+        try:
+            clips = hdx_get(f"/videos/{x['id']}", lang="zh").get("clips") or []
+            rows = []
+            for c in clips:
+                if c.get("lang") not in (None, "zh") or c.get("status") == "missing":
+                    continue
+                desc = old.get(c["id"], {}).get("desc")
+                if desc is None:   # 簡介要逐支查，查過就沿用
+                    desc = (hdx_get(f"/videos/{c['id']}").get("description") or "")[:2000]
+                ch = c.get("channel") or {}
+                rows.append({"id": c["id"], "title": c.get("title", ""), "ch": ch.get("name", ""),
+                             "upload_date": ymd(c["available_at"]) if c.get("available_at") else "",
+                             "duration_sec": c.get("duration") or 0, "desc": desc})
+        except urllib.error.HTTPError as e:
+            print(f"剪輯：Holodex 錯誤 {e.code}（{x['id']}）", file=sys.stderr)
+            if e.code in (401, 403, 429):
+                break
+            continue
+        except Exception as e:
+            print("剪輯略過：", type(e).__name__, e, file=sys.stderr)
+            continue
+        if rows:
+            rows.sort(key=lambda r: r["upload_date"], reverse=True)
+            write(f"clips/{x['id']}.json", jdump(rows) + "\n")
+            n += 1
+        done[x["id"]] = int(ts)
+    print(f"剪輯：查 {len(todo)} 支，{n} 支有中文剪輯")
+
+
 def video_fps(sec):
     """依片長決定取樣率：低解析度每格約 70 token、聲音每秒約 25 token。範圍 0.03～1。"""
     return round(max(0.03, min(1.0, (SUMMARY_TOKENS / sec - 25) / 70)), 3)
@@ -842,6 +885,10 @@ def main():
             update_chat(m, state, chids, now)
         except Exception as e:
             print("成員留言略過：", type(e).__name__, e, file=sys.stderr)
+        try:
+            update_clips(m, state, now)
+        except Exception as e:
+            print("剪輯略過：", type(e).__name__, e, file=sys.stderr)
         try:
             translate_chat(m)
         except Exception as e:
