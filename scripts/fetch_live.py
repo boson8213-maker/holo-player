@@ -47,7 +47,7 @@ TRANSLATE_MAX = int(os.environ.get("TRANSLATE_MAX") or "5")
 SUMMARY_MAX = int(os.environ.get("SUMMARY_MAX") or "2")
 SUMMARY_HOURS = float(os.environ.get("SUMMARY_HOURS") or "4")
 SUMMARY_MAX_SEC = int(os.environ.get("SUMMARY_MAX_SEC") or "9000")   # 超過這個長度（秒）就分段摘要：光聲音就接近每分鐘 token 上限
-SUMMARY_TOKENS = 230000   # 單支影片的目標輸入 token（免費層上限每分鐘 25 萬，留一點餘裕）
+SUMMARY_TOKENS = 210000   # 單支影片的目標輸入 token（免費層上限每分鐘 25 萬，留一點餘裕）
 CHAT_MAX = int(os.environ.get("CHAT_MAX", "100"))
 HDX_PAGES = int(os.environ.get("HOLODEX_PAGES", "6"))
 jdump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
