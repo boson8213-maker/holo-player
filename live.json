@@ -20,8 +20,7 @@
     "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
     "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
     "Mela Ch. 熱千めら‐ アソビ★まわり隊!"
-   ],
-   "topic": "Gathering"
+   ]
   },
   {
    "id": "oH10Bd3oK7I",
@@ -48,16 +47,14 @@
    "ch": "アソビ★まわり隊!",
    "title": "怪物 / アソビ★まわり隊！(cover) 【歌ってみた/ホロライブ 】",
    "status": "upcoming",
-   "start": "2026-12-26T09:30:00Z",
-   "topic": "Music_Cover"
+   "start": "2026-12-26T09:30:00Z"
   },
   {
    "id": "XRJ-pUOo7gU",
    "ch": "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
    "title": "【フリーチャット】そぴあのお知らせ掲示板【宙科そぴあ/ホロライブ/アソビ★まわり隊！】",
    "status": "upcoming",
-   "start": "2028-06-12T15:00:00Z",
-   "topic": "FreeChat"
+   "start": "2028-06-12T15:00:00Z"
   }
  ]
 }
