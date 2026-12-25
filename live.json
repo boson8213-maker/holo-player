@@ -1,13 +1,14 @@
 {
- "live": [],
- "upcoming": [
+ "live": [
   {
    "id": "E3JaTRgl1v8",
    "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
    "title": "【EN&JP】Japanese-style Christmas Party!! 一緒にクリスマスを楽しもう！ 【Hyakuto Kyoko/Hololive】",
-   "status": "upcoming",
-   "start": "2026-12-25T03:00:00Z"
-  },
+   "status": "live",
+   "start": "2026-12-25T02:58:28Z"
+  }
+ ],
+ "upcoming": [
   {
    "id": "WzIIgU45u-M",
    "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
@@ -16,8 +17,8 @@
    "start": "2026-12-25T10:00:00Z",
    "collab": true,
    "partners": [
-    "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
     "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
+    "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
     "Mela Ch. 熱千めら‐ アソビ★まわり隊!"
    ],
    "topic": "Gathering"
@@ -34,6 +35,21 @@
     "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
     "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!"
    ]
+  },
+  {
+   "id": "WXR794kWomg",
+   "ch": "アソビ★まわり隊!",
+   "title": "【衝撃】鈴鳴つづりの脳内を覗いてみた結果！【アソビ★まわり隊！ #アソばん 第3回 】",
+   "status": "upcoming",
+   "start": "2026-12-26T09:00:00Z"
+  },
+  {
+   "id": "Bz-0fr1EdS8",
+   "ch": "アソビ★まわり隊!",
+   "title": "怪物 / アソビ★まわり隊！(cover) 【歌ってみた/ホロライブ 】",
+   "status": "upcoming",
+   "start": "2026-12-26T09:30:00Z",
+   "topic": "Music_Cover"
   },
   {
    "id": "XRJ-pUOo7gU",
