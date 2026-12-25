@@ -910,6 +910,12 @@ def main():
     if lost:
         print(f"會限影片有 {len(lost)} 支查不到詳細資料")
     seen |= set(ids) - {v["id"] for v in vs} - mem   # 已刪除／私人的影片
+    # 直播中突然查不到（下播即設為私人／刪除）：用追蹤時的資料留一筆紀錄，月曆才算得到
+    for i in (old_live & set(ids)) - {v["id"] for v in vs} - mem - set(m):
+        o = old_rows[i]
+        m[i] = {"id": i, "ch": o["ch"], "title": o["title"], "upload_date": ymd(o["start"]),
+                "duration_sec": 0, "start": o["start"], "summary": "", "private": True,
+                **{k: o[k] for k in ("collab", "partners", "member") if k in o}}
     live, upcoming = [], []
     for v in vs:
         row = {"id": v["id"], "ch": owner[v["id"]], "title": v["title"], "status": v["status"], "start": v["start"]}
