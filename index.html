@@ -1922,12 +1922,16 @@ body.v-watch:has(#clipInfo:not([hidden])) #subs{display:none!important}
   body.v-watch:not(.theater) #more>:is(#series,#collab,#clips):not([hidden]){display:block!important;margin-top:8px}
 }
 </style>
-  <!-- 手機直式：聊天室分頁加「推薦影片」 -->
+<!-- 手機直式：聊天室分頁加「推薦影片」 -->
 <style>
 #recBody{height:260px;overflow-y:auto;overscroll-behavior:contain;padding:0 8px 8px}
 #recBody[hidden]{display:none}
-#recBody>small{display:block;margin:8px 2px 4px;color:var(--mute);font-size:12px}
-#recBody .row{margin-bottom:6px}
+#recBody>div>small{display:block;margin:8px 2px 4px;color:var(--mute);font-size:12px}
+#recBody>div>.row{margin-bottom:6px}
+#recBody #more:not([hidden]){display:block!important}
+#recBody #more>#latest{display:none!important}
+#recBody #series:not([hidden]){display:block;margin-top:8px}
+#recBody #series>small{display:block;color:var(--mute)}
 @media (max-width:719px) and (orientation:portrait){ body.v-watch main #recBody{flex:1;min-height:0;height:auto} }
 </style>
 <script>
@@ -1935,62 +1939,46 @@ body.v-watch:has(#clipInfo:not([hidden])) #subs{display:none!important}
   const mq = matchMedia('(max-width:900px) and (orientation:portrait)');
   const tab = el('button', 'ctab', '推薦影片'); tab.dataset.c = 'rec'; $('#cTabs').append(tab);
   const body = el('div'); body.id = 'recBody'; body.hidden = true; $('#pttHead').after(body);
-  const clips = {};
+  const top = el('div'); body.append(top);
+  const home = document.createComment('more');   // #more 在電腦版的原位置
+  $('#more').before(home);
   let on = false, key = '';
 
-  function groups(){
-    const cur = byId(curId) || {}, seen = new Set([curId]);
-    const pick = a => a.filter(v => v && !seen.has(v.id) && seen.add(v.id));
-    const newest = (a, b) => String(b.upload_date || '').localeCompare(String(a.upload_date || ''));
-    const mine = videos.filter(v => cur.ch && v.ch === cur.ch).sort(newest);
-    return [
-      ['正在直播', pick(lives())],
-      ['同系列', pick(cur.topic ? mine.filter(v => v.topic === cur.topic) : [])],
-      ['翻譯剪輯', pick(clips[curId] || [])],
-      [(cur.ch || '') + ' 的其他影片', pick(mine).slice(0, 20)],
-      ['最新影片', pick([...videos].sort(newest)).slice(0, 10)]
-    ].filter(g => g[1].length);
+  function place(inTab){
+    const more = $('#more');
+    if (inTab){ if (more.parentNode !== body) body.append(more) }
+    else if (more.parentNode === body) home.after(more);
   }
   function draw(){
-    const g = groups(), k = curId + g.map(([t, a]) => t + a.map(v => v.id).join()).join();
-    if (k === key) return;
-    key = k; body.replaceChildren(); body.scrollTop = 0;
-    for (const [title, list] of g){
-      body.append(el('small', null, title));
-      for (const v of list){
-        const r = mkRow(v, kindOf(v)), go = r.onclick;
-        if (title === '翻譯剪輯') r.onclick = () => {
-          clipMap = Object.fromEntries([[v.id, { ...v, from: curId }], ...Object.entries(clipMap).filter(([i]) => i !== v.id)].slice(0, 100));
-          LS.set('hs_clips', clipMap); go();
-        };
-        body.append(r);
-      }
+    const ch = (byId(curId) || {}).ch;
+    let title = ch + ' 正在直播', list = lives().filter(v => ch && v.ch === ch && v.id !== curId);
+    if (!list.length && $('#series').hidden && $('#collab').hidden){   // 三者都沒有才顯示最新影片
+      title = '最新影片';
+      list = videos.filter(v => v.id !== curId).sort((a, b) => String(b.upload_date || '').localeCompare(String(a.upload_date || ''))).slice(0, 5);
     }
-    if (!g.length) body.append(el('div', 'nosub', '目前沒有可推薦的影片'));
+    const k = curId + title + list.map(v => v.id).join();
+    if (k === key) return;
+    if (!key.startsWith(curId)) body.scrollTop = 0;
+    key = k; top.replaceChildren(...(list.length ? [el('small', null, title)] : []), ...list.map(v => mkRow(v, kindOf(v))));
   }
-  async function loadClips(id){
-    if (id in clips) return;
-    clips[id] = [];
-    try {
-      const r = await fetch('clips/' + id + '.json', { cache: 'no-cache' });
-      if (r.ok){ const j = await r.json(); if (Array.isArray(j)){ clips[id] = j; layoutChat() } }
-    } catch {}
-  }
+
+  setInterval(() => { if (!body.hidden && viewMode === 'watch') draw() }, 1000);   // 同系列、聯動是稍後才載入
 
   const base = layoutChat;
   layoutChat = function(){
     base();
     const show = mq.matches && viewMode === 'watch' && !!curId && !clipMap[curId];
     tab.hidden = !show;
-    if (!show){ body.hidden = true; tab.classList.remove('on'); return }
+    if (!show){ place(false); body.hidden = true; tab.classList.remove('on'); return }
     const noChat = $('#ptt').hidden;   // 這支影片沒有任何留言／推文
     const rec = on || noChat;
     $('#ptt').hidden = false; $('#cTabs').hidden = false; $('#pttTitle').hidden = true;
+    place(true);
     body.hidden = !rec; tab.classList.toggle('on', rec);
     if (!rec) return;
     document.querySelectorAll('.ctab').forEach(b => { if (b !== tab) b.classList.remove('on') });
     for (const s of ['#pttBody', '#memBody', '#sumBody', '#ytChat', '#pttInfo', '#ytInfo', '#dmLabel']) $(s).hidden = true;
-    loadClips(curId); draw();
+    draw();
   };
   tab.onclick = () => { on = true; layoutChat() };
   document.querySelectorAll('.ctab').forEach(b => { if (b !== tab) b.addEventListener('click', () => { on = false }, true) });
