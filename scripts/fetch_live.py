@@ -10,7 +10,7 @@ streams.json 每支影片可有：
   music    true＝音樂（歌枠／翻唱／MV 等）。新影片依「YouTube 分類是音樂」或標題關鍵字自動判斷；手動改成 true/false 會被保留。
   collab   true＝聯動（Holodex 偵測到簡介提到其他成員頻道）；partners 是對方的頻道名稱清單。非聯動就不寫這兩個欄位。
 members.json 是頻道名稱與頭像網址（完整更新時更新），網頁用來顯示頻道頭像；手動加的 ja（日文名）、zh（中文名）、alias（帳號名）會保留。
-ptt/<影片ID>.json 是該場直播對應的那一串（依開台日期與日間/晚間）的 PTT 推文，含帳號 ID 與實際時間。直播中與 24 小時內即將開始的場次每次執行都更新；結束存檔則只在完整更新時補最終版（一次最多 3 天份）。
+ptt/<影片ID>.json 是該場直播的 PTT 推文（從開台後第一則推文所在的串開始，之後的串接到結束），含帳號 ID 與實際時間。直播中與 24 小時內即將開始的場次每次執行都更新；結束存檔則只在完整更新時補最終版（一次最多 3 天份）。
 news.json 由腳本自動新增（預約、開播、結束存檔、新投稿），最新的在最前面，最多保留 NEWS_MAX 則；手動加的項目也會保留。
 """
 import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -25,12 +25,12 @@ API = "https://www.googleapis.com/youtube/v3/"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = lambda n: os.path.join(ROOT, n)
 NEWS_MAX = 50
-# PTT 推文：C_Chat 每天的「Hololive 日間／晚間直播單 (民國日期)」串，只留與該影片同一段時間的推文
+# PTT 推文：C_Chat 每天的「Hololive 日間／晚間直播單 (民國日期)」串，從開台後第一則推文所在的串開始接
 PTT_BOARD = "C_Chat"
 PTT_TITLE = re.compile(r"Hololive.*直播單.*\((\d{7})\)")   # 例：[討論] [Vtub] Hololive 晚間直播單 (1151221)
-PTT_DAY_FROM, PTT_NIGHT_FROM = 5, 18   # 開台時間 05:00–17:59 歸日間串，18:00 起歸晚間串；00:00–04:59 先找前一天的晚間串
+PTT_DAY_FROM = 5        # 00:00–04:59 開台時，前一天的晚間串也要找
 PTT_MAX_DAYS = 3        # 每次完整更新最多抓幾天份的串，歷史資料分批慢慢補，不一次打太多請求
-PTT_VER = 4           # 推文檔格式版本；變動時會把已處理的影片重抓一遍（每輪仍受 PTT_MAX_DAYS 限制）
+PTT_VER = 5           # 推文檔格式版本；變動時會把已處理的影片重抓一遍（每輪仍受 PTT_MAX_DAYS 限制）
 PTT_UA = "Mozilla/5.0 (compatible; holo-stream-hub; personal use)"
 HDX_KEY = os.environ.get("HOLODEX_KEY", "")
 HDX_API = "https://holodex.net/api/v2/videos"
@@ -232,37 +232,41 @@ def ptt_threads(day, cache):
 
 
 def ptt_cands(start):
-    """這場直播該對應哪一串 -> [(串日期, 日間/晚間)]，依優先順序；只會用第一個真的存在的。"""
+    """這場直播可能用到的串 -> [(串日期, 日間/晚間)]，依發文先後排列。"""
     l = start.astimezone(TZ)
-    d, h = l.date(), l.hour
-    if PTT_DAY_FROM <= h < PTT_NIGHT_FROM:
-        return [(d, "日間")]
-    if h >= PTT_NIGHT_FROM:
-        return [(d, "晚間")]
-    return [(d - timedelta(days=1), "晚間"), (d, "晚間")]   # 凌晨開台：通常算前一天的晚間串
+    d = l.date()
+    out = [(d, "日間"), (d, "晚間")]
+    if l.hour < PTT_DAY_FROM:   # 凌晨開台：前一天的晚間串通常還在聊
+        out.insert(0, (d - timedelta(days=1), "晚間"))
+    return out
 
 
 def ptt_latest(now):
-    """即將開始的場次，對應的串還沒開時的備案：最新的一串（今天晚間→今天日間→昨天晚間→昨天日間，第一個存在的）。"""
+    """即將開始的場次，開台當天的串還沒開時的備案：今天與昨天的串（依發文先後，ptt_collect 會取最新的一串）。"""
     d = now.astimezone(TZ).date()
-    return [(x, k) for x in (d, d - timedelta(days=1)) for k in ("晚間", "日間")]
+    return [(x, k) for x in (d - timedelta(days=1), d) for k in ("日間", "晚間")]
 
 
 def ptt_collect(start, limit_sec, cands, cache):
-    """只取與這場直播對應的那一串（標題日期＋日間/晚間；標題沒寫日間/晚間的串兩邊都算）。
-    開台前的推文全留，到 limit_sec 秒為止 -> ([[秒數, 推噓, 內文, ID, 時間], ...], 串網址清單)"""
-    th = []
-    for day, kind in cands:
-        th = [(u, p) for u, p, k in ptt_threads(day, cache) if k in (kind, None)]
-        if th:
-            break
+    """從「開台後最接近開台時間的那則推文」所在的串開始，連同之後的串（更早的串不收；標題沒寫日間/晚間的串兩邊都算）。
+    開台後還沒有任何推文時，用有推文的最新一串。起始串的開台前推文全留，到 limit_sec 秒為止
+    -> ([[秒數, 推噓, 內文, ID, 時間], ...], 串網址清單)"""
+    th, used = [], set()
+    for day, kind in cands:     # cands 要依發文先後排列
+        for url, pushes, k in ptt_threads(day, cache):
+            if k in (kind, None) and url not in used:
+                used.add(url)
+                got = [p for p in pushes if (p[0] - start).total_seconds() <= limit_sec]
+                if got:
+                    th.append((url, got))
+    if not th:
+        return [], []
+    after = [(t, i) for i, (_, got) in enumerate(th) for t, *_ in got if t >= start]
+    first = min(after)[1] if after else len(th) - 1
     picked, src = [], []
-    for url, pushes in th:
-        got = [(int((t - start).total_seconds()), g, s, u, t.strftime("%m/%d %H:%M")) for t, g, s, u in pushes
-               if (t - start).total_seconds() <= limit_sec]
-        if got:
-            picked += got
-            src.append(url)
+    for url, got in th[first:]:
+        picked += [(int((t - start).total_seconds()), g, s, u, t.strftime("%m/%d %H:%M")) for t, g, s, u in got]
+        src.append(url)
     picked.sort(key=lambda p: p[0])   # 先用真實時間排序，開台前的推文順序才不會亂
     return [[max(0, p[0]), *p[1:]] for p in picked], src   # 開台前的推文秒數記為 0
 
