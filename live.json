@@ -1,39 +1,48 @@
 {
- "live": [],
- "upcoming": [
+ "live": [
   {
    "id": "WzIIgU45u-M",
    "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
    "title": "【お知らせあり】アソビ★まわり隊！初のオフコラボだ～！！クリスマスパーティ一緒にやるよーー！！ 【百灯キョーコ/ホロライブ/アソビ★まわり隊！】",
-   "status": "upcoming",
-   "start": "2026-12-25T10:00:00Z",
+   "status": "live",
+   "start": "2026-12-25T10:01:09Z",
    "collab": true,
    "partners": [
-    "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
     "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
-    "Mela Ch. 熱千めら‐ アソビ★まわり隊!"
+    "Mela Ch. 熱千めら‐ アソビ★まわり隊!",
+    "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!"
    ],
    "topic": "Gathering"
-  },
+  }
+ ],
+ "upcoming": [
   {
    "id": "oH10Bd3oK7I",
    "ch": "Mela Ch. 熱千めら‐ アソビ★まわり隊!",
-   "title": "？？？",
+   "title": "【おちゃめ機能】アソビ★まわり隊！が吹っ切れた【歌ってみた/ホロライブ】",
    "status": "upcoming",
    "start": "2026-12-25T11:00:00Z",
    "collab": true,
    "partners": [
-    "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
     "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
+    "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
     "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!"
-   ]
+   ],
+   "topic": "Music_Cover"
   },
   {
    "id": "WXR794kWomg",
    "ch": "アソビ★まわり隊!",
    "title": "【衝撃】鈴鳴つづりの脳内を覗いてみた結果！【アソビ★まわり隊！ #アソばん 第3回 】",
    "status": "upcoming",
-   "start": "2026-12-26T09:00:00Z"
+   "start": "2026-12-26T09:00:00Z",
+   "collab": true,
+   "partners": [
+    "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
+    "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
+    "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
+    "Mela Ch. 熱千めら‐ アソビ★まわり隊!"
+   ]
   },
   {
    "id": "Bz-0fr1EdS8",
@@ -41,7 +50,14 @@
    "title": "怪物 / アソビ★まわり隊！(cover) 【歌ってみた/ホロライブ 】",
    "status": "upcoming",
    "start": "2026-12-26T09:30:00Z",
-   "topic": "Music_Cover"
+   "topic": "Music_Cover",
+   "collab": true,
+   "partners": [
+    "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
+    "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
+    "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
+    "Mela Ch. 熱千めら‐ アソビ★まわり隊!"
+   ]
   },
   {
    "id": "XRJ-pUOo7gU",
