@@ -1,13 +1,5 @@
 {
- "live": [
-  {
-   "id": "E3JaTRgl1v8",
-   "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
-   "title": "【EN&JP】Japanese-style Christmas Party!! 一緒にクリスマスを楽しもう！ 【Hyakuto Kyoko/Hololive】",
-   "status": "live",
-   "start": "2026-12-25T02:58:28Z"
-  }
- ],
+ "live": [],
  "upcoming": [
   {
    "id": "WzIIgU45u-M",
@@ -20,7 +12,8 @@
     "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
     "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
     "Mela Ch. 熱千めら‐ アソビ★まわり隊!"
-   ]
+   ],
+   "topic": "Gathering"
   },
   {
    "id": "oH10Bd3oK7I",
@@ -47,14 +40,16 @@
    "ch": "アソビ★まわり隊!",
    "title": "怪物 / アソビ★まわり隊！(cover) 【歌ってみた/ホロライブ 】",
    "status": "upcoming",
-   "start": "2026-12-26T09:30:00Z"
+   "start": "2026-12-26T09:30:00Z",
+   "topic": "Music_Cover"
   },
   {
    "id": "XRJ-pUOo7gU",
    "ch": "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
    "title": "【フリーチャット】そぴあのお知らせ掲示板【宙科そぴあ/ホロライブ/アソビ★まわり隊！】",
    "status": "upcoming",
-   "start": "2028-06-12T15:00:00Z"
+   "start": "2028-06-12T15:00:00Z",
+   "topic": "FreeChat"
   }
  ]
 }
