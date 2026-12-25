@@ -47,6 +47,7 @@ TRANSLATE_MAX = int(os.environ.get("TRANSLATE_MAX") or "5")
 SUMMARY_MAX = int(os.environ.get("SUMMARY_MAX") or "2")
 SUMMARY_HOURS = float(os.environ.get("SUMMARY_HOURS") or "4")
 SUMMARY_MAX_SEC = int(os.environ.get("SUMMARY_MAX_SEC") or "9000")   # 超過這個長度（秒）就分段摘要：光聲音就接近每分鐘 token 上限
+SUMMARY_MIN_SEC = int(os.environ.get("SUMMARY_MIN_SEC") or "180")    # 這個長度（秒）以下不產生摘要
 SUMMARY_TOKENS = 210000   # 單支影片的目標輸入 token（免費層上限每分鐘 25 萬，留一點餘裕）
 CHAT_MAX = int(os.environ.get("CHAT_MAX", "100"))
 CLIPS_MAX = int(os.environ.get("CLIPS_MAX") or "40")
@@ -525,7 +526,7 @@ def video_fps(sec):
     return round(max(0.03, min(1.0, (SUMMARY_TOKENS / sec - 25) / 70)), 3)
 
 
-SUMMARY_PROMPT = "請用繁體中文摘要這場直播。第一行寫 2 到 3 句總結（120 字以內）。之後依內容分章節，最多 12 章，每章一行，格式為「時:分:秒 章節說明」，例如「0:12:30 開始打頭目」。每個章節行的下一行寫 2 到 4 句詳細介紹（發生了什麼、聊了哪些話題、有誰參與），介紹行不要以時間開頭。只寫影片中確實出現的內容，時間要是影片中的實際時間點，不要用 Markdown，不要其他文字。標題："
+SUMMARY_PROMPT = "請用繁體中文摘要這場直播。第一行寫 2 到 3 句總結（120 字以內）。之後依內容分章節，3 到 10 章（依內容多寡決定，不要湊數），每章一行，格式為「時:分:秒 章節說明」，例如「0:12:30 開始打頭目」。每個章節行的下一行寫 2 到 4 句詳細介紹（發生了什麼、聊了哪些話題、有誰參與），介紹行不要以時間開頭。只寫影片中確實出現的內容，時間要是影片中的實際時間點，不要用 Markdown，不要其他文字。標題："
 
 
 def gemini_ask(parts, label, dead):
@@ -642,7 +643,7 @@ def update_summary(m, state, now):
         print("摘要：GEMINI_API_KEY 內容不是有效的金鑰（含中文或空白），請重新貼上", file=sys.stderr)
         return
     fail = state.setdefault("summary_fail", {})   # 影片 ID -> 失敗次數，滿 3 次就不再試
-    todo = sorted((x for x in m.values() if x.get("start") and not x.get("summary") and not x.get("member") and x.get("duration_sec", 0) > 0 and fail.get(x["id"], 0) < 3
+    todo = sorted((x for x in m.values() if x.get("start") and not x.get("summary") and not x.get("member") and x.get("duration_sec", 0) > SUMMARY_MIN_SEC and fail.get(x["id"], 0) < 3
                    and parse_t(x["start"]) + timedelta(seconds=x["duration_sec"]) < now - timedelta(hours=3)),
                   key=lambda x: x["start"], reverse=True)
     used = n = tried = 0
