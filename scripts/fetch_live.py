@@ -134,6 +134,28 @@ def list_ids(up, everything):
             return ids
 
 
+def member_ids(up, everything):
+    """會限影片清單（上傳清單 ID 的 UU 換成 UUMO）。沒有清單或讀取失敗只印訊息，不中斷整個更新。-> (影片 ID, 是否成功)"""
+    ids, tok = [], None
+    while True:
+        p = dict(part="contentDetails", maxResults=50, playlistId="UUMO" + up[2:], key=KEY)
+        if tok:
+            p["pageToken"] = tok
+        try:
+            with urllib.request.urlopen(API + "playlistItems?" + urllib.parse.urlencode(p), timeout=30) as r:
+                j = json.load(r)
+        except urllib.error.HTTPError as e:
+            print(f"會限清單：錯誤 {e.code}（{up[2:]}）", file=sys.stderr)
+            return ids, False
+        except Exception as e:
+            print("會限清單略過：", type(e).__name__, file=sys.stderr)
+            return ids, False
+        ids += [i["contentDetails"]["videoId"] for i in j.get("items", [])]
+        tok = j.get("nextPageToken")
+        if not everything or not tok:
+            return ids, True
+
+
 def iso_sec(d):
     m = re.fullmatch(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", d or "")
     return int(m[1] or 0) * 3600 + int(m[2] or 0) * 60 + int(m[3] or 0) if m else 0
@@ -620,7 +642,7 @@ def update_summary(m, state, now):
         print("摘要：GEMINI_API_KEY 內容不是有效的金鑰（含中文或空白），請重新貼上", file=sys.stderr)
         return
     fail = state.setdefault("summary_fail", {})   # 影片 ID -> 失敗次數，滿 3 次就不再試
-    todo = sorted((x for x in m.values() if x.get("start") and not x.get("summary") and x.get("duration_sec", 0) > 0 and fail.get(x["id"], 0) < 3
+    todo = sorted((x for x in m.values() if x.get("start") and not x.get("summary") and not x.get("member") and x.get("duration_sec", 0) > 0 and fail.get(x["id"], 0) < 3
                    and parse_t(x["start"]) + timedelta(seconds=x["duration_sec"]) < now - timedelta(hours=3)),
                   key=lambda x: x["start"], reverse=True)
     used = n = tried = 0
@@ -817,6 +839,7 @@ def main():
     owner = {}                          # 影片 ID -> 頻道名稱
     chids = {}                          # 頻道名稱 -> UC 頻道 ID（給 Holodex 用）
     members = []                        # 頻道名稱＋頭像，給網頁用
+    mem = set()                         # 這輪在會限清單裡的影片 ID
     if full:
         for h, override in load_channels():
             c = resolve(h, state)
@@ -830,18 +853,31 @@ def main():
                 if i not in seen:
                     owner[i] = c["name"]
             c["boot"] = True
+            got, ok = member_ids(c["uploads"], everything=not c.get("mboot"))
+            print(f"會限清單：{c['name']} {len(got)} 支")
+            for i in got:
+                mem.add(i)
+                if i not in m:          # 不看 seen：以前查不到的會限影片也再試一次
+                    owner[i] = c["name"]
+            if ok:
+                c["mboot"] = True
     else:                               # 輕量模式：只查 live.json 裡已知的直播／預約（共 1 單位）
         for v in pend.get("live", []) + pend.get("upcoming", []):
             owner[v["id"]] = v["ch"]
 
     ids = list(owner)
     vs = details(ids) if ids else []
-    seen |= set(ids) - {v["id"] for v in vs}   # 已刪除／私人的影片
+    lost = mem & (set(ids) - {v["id"] for v in vs})
+    if lost:
+        print(f"會限影片有 {len(lost)} 支查不到詳細資料")
+    seen |= set(ids) - {v["id"] for v in vs} - mem   # 已刪除／私人的影片
     live, upcoming = [], []
     for v in vs:
         row = {"id": v["id"], "ch": owner[v["id"]], "title": v["title"], "status": v["status"], "start": v["start"]}
         if old_rows.get(v["id"], {}).get("collab"):
             row["collab"], row["partners"] = True, old_rows[v["id"]].get("partners", [])
+        if v["id"] in mem or old_rows.get(v["id"], {}).get("member"):
+            row["member"] = True
         if v["status"] == "live":
             live.append(row)
             if v["id"] not in old_live:
@@ -868,6 +904,8 @@ def main():
                        "upload_date": ymd(v["start"]), "duration_sec": v["duration_sec"], "start": v["start"], "summary": ""}
                 if is_music(v["title"], v["cat"]):
                     new["music"] = True
+                if row.get("member"):
+                    new["member"] = True
                 merged = {**m.get(v["id"], {}), **new}
                 for k in ("summary", "music"):          # 手動填的摘要／音樂標記不被覆蓋
                     if k in m.get(v["id"], {}):
