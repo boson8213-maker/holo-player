@@ -1,12 +1,11 @@
 {
- "live": [],
- "upcoming": [
+ "live": [
   {
    "id": "WXR794kWomg",
    "ch": "アソビ★まわり隊!",
    "title": "【衝撃】鈴鳴つづりの脳内を覗いてみた結果！【アソビ★まわり隊！ #アソばん 第3回 】",
-   "status": "upcoming",
-   "start": "2026-12-26T09:00:00Z",
+   "status": "live",
+   "start": "2026-12-26T09:00:07Z",
    "collab": true,
    "partners": [
     "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
@@ -14,7 +13,9 @@
     "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
     "Mela Ch. 熱千めら‐ アソビ★まわり隊!"
    ]
-  },
+  }
+ ],
+ "upcoming": [
   {
    "id": "Bz-0fr1EdS8",
    "ch": "アソビ★まわり隊!",
