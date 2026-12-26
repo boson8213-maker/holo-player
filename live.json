@@ -1,14 +1,14 @@
 {
- "live": [],
- "upcoming": [
+ "live": [
   {
    "id": "Vikvi-bDS4w",
    "ch": "Kyoko Ch. 百灯キョーコ ‐ アソビ★まわり隊!",
    "title": "【EN】CUTE HOG TIME!? ...well, maybe...  | Overwatch【Hyakuto Kyoko/Hololive】",
-   "status": "upcoming",
-   "start": "2026-12-26T03:00:00Z",
-   "topic": "Overwatch"
-  },
+   "status": "live",
+   "start": "2026-12-26T03:00:48Z"
+  }
+ ],
+ "upcoming": [
   {
    "id": "WXR794kWomg",
    "ch": "アソビ★まわり隊!",
@@ -35,16 +35,14 @@
     "Tsuzuri Ch. 鈴鳴つづり ‐ アソビ★まわり隊!",
     "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
     "Mela Ch. 熱千めら‐ アソビ★まわり隊!"
-   ],
-   "topic": "Music_Cover"
+   ]
   },
   {
    "id": "XRJ-pUOo7gU",
    "ch": "Sopia Ch. 宙科そぴあ ‐ アソビ★まわり隊!",
    "title": "【フリーチャット】そぴあのお知らせ掲示板【宙科そぴあ/ホロライブ/アソビ★まわり隊！】",
    "status": "upcoming",
-   "start": "2028-06-12T15:00:00Z",
-   "topic": "FreeChat"
+   "start": "2028-06-12T15:00:00Z"
   }
  ]
 }
