@@ -989,6 +989,11 @@ def main():
     hist = sorted(m.values(), key=lambda v: (v.get("upload_date", ""), v["id"]), reverse=True)
 
     dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
+    for v in hist:   # 網站上有 subs/<影片ID>.json 的標記起來，清單卡片才能顯示「字幕」
+        if os.path.exists(P(f"subs/{v['id']}.json")):
+            v["subs"] = True
+        else:
+            v.pop("subs", None)
     write("streams.json", "[\n" + ",\n".join(dump(v) for v in hist) + "\n]\n")
     write("live.json", json.dumps({"live": live, "upcoming": upcoming}, ensure_ascii=False, indent=1) + "\n")  # 不放時間戳，沒變化就不產生 commit
 
